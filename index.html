@@ -143,7 +143,7 @@
   <nav class="site-state">
       <div class="site-state-item site-state-posts">
         <a href="/archives/">
-          <span class="site-state-item-count">82</span>
+          <span class="site-state-item-count">83</span>
           <span class="site-state-item-name">posts</span>
         </a>
       </div>
@@ -165,6 +165,162 @@
     </div>
 
     <div class="main-inner index posts-expand">
+
+    
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
+    <link itemprop="mainEntityOfPage" href="https://organicprogrammer.com/2026/12/01/how-can-mcp-oauth-clients-skip-pre-registration-from-dcr-to-cimd/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="Chris Bao">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Chris Bao's Blog">
+      <meta itemprop="description" content="">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content=" | Chris Bao's Blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h2 class="post-title" itemprop="name headline">
+          <a href="/2026/12/01/how-can-mcp-oauth-clients-skip-pre-registration-from-dcr-to-cimd/" class="post-title-link" itemprop="url">How Can MCP OAuth Clients Skip Pre-Registration - From DCR to CIMD</a>
+        </h2>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">Posted on</span>
+      
+
+      <time title="Created: 2026-12-01 09:35:00 / Modified: 01:35:54" itemprop="dateCreated datePublished" datetime="2026-12-01T09:35:00+00:00">2026-12-01</time>
+    </span>
+
+  
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+          <h2 id="Background"><a href="#Background" class="headerlink" title="Background"></a>Background</h2><p>As I mentioned in my previous article, I shared how an MCP service can support the OAuth extension <strong>Protected Resource Metadata (PRM)</strong>. That piece was only one slice of MCP OAuth. The official guidance stacks several more requirements on top—and today we will unpack the rest of the story, with a focus on the <strong>client</strong> side.</p>
+<img src="/images/how-can-mcp-oauth-clients-skip-pre-registration-from-dcr-to-cimd/a0a832f9a6577b57a99ebf69258d6cf6.jpg" alt="" >
+
+<h2 id="The-MCP-Authorization-Stack"><a href="#The-MCP-Authorization-Stack" class="headerlink" title="The MCP Authorization Stack"></a>The MCP Authorization Stack</h2><p>According to MCP’s recommendations, authorization is built from these building blocks:</p>
+<ul>
+<li>OAuth 2.1</li>
+<li>RFC 8414 (Authorization Server Metadata, <strong>ASM</strong>)</li>
+<li>RFC 9728 (Protected Resource Metadata, <strong>PRM</strong>)</li>
+<li>RFC 7591 (Dynamic Client Registration Protocol, <strong>DCR</strong>) <strong>or</strong> Client ID Metadata Documents (<strong>CIMD</strong>)</li>
+</ul>
+<p><strong>OAuth 2.1</strong> is the evolution of OAuth 2.0: it keeps the core flows but bakes in modern hardening by default—for example <strong>PKCE</strong>. It predates the GenAI wave; traditional apps simply needed stronger, safer OAuth as scenarios grew more complex. At the time of writing, OAuth 2.1 is still not formally finalized.</p>
+<p>MCP then asks you to layer more extensions on top of that OAuth 2.1 baseline. As we discussed before, <strong>PRM</strong> helps clients discover resource-side authorization metadata. <strong>ASM</strong> is the mirror image for the <strong>authorization server</strong>: a public metadata document so clients can learn endpoints, supported grants, and capabilities without hard-coding them.</p>
+<p>Both PRM and ASM are part of the broader <strong>OAuth discovery</strong> story. The goal is the same: let the client <strong>discover</strong> everything it needs to start an authorization flow.</p>
+<p>But that is only half of the picture. Do not forget the four classic OAuth roles: the <strong>user</strong>, the <strong>authorization server</strong>, the <strong>resource server</strong>, and the <strong>client</strong>.</p>
+<img src="/images/how-can-mcp-oauth-clients-skip-pre-registration-from-dcr-to-cimd/Pasted%20image%2020261130131501.png" alt="" width="452px">
+
+<p>ASM and PRM strengthen discovery for the authorization server and the resource server. The <strong>client</strong> still needs its own answer: in agent-heavy MCP setups, you cannot always pre-register every client up front—so <strong>dynamic registration</strong> becomes the missing puzzle piece. Let us compare the two approaches MCP offers.</p>
+<h2 id="DCR-vs-CIMD"><a href="#DCR-vs-CIMD" class="headerlink" title="DCR vs CIMD"></a>DCR vs CIMD</h2><p>For dynamic client registration, MCP defines two options: <strong>Dynamic Client Registration Protocol (DCR)</strong> or <strong>Client ID Metadata Documents (CIMD)</strong>.</p>
+<h5 id="DCR"><a href="#DCR" class="headerlink" title="DCR"></a>DCR</h5><p>DCR is a mature extension defined in <strong>RFC 7591</strong>. The authorization server exposes a <code>register</code> endpoint. The client sends a <strong>POST</strong> with the same metadata you would have submitted during manual registration—for example:</p>
+<figure class="highlight http"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">POST</span> <span class="string">/register</span> <span class="meta">HTTP/1.1</span></span><br><span class="line"><span class="attribute">Host</span><span class="punctuation">: </span>auth.example.com</span><br><span class="line"><span class="attribute">Content-Type</span><span class="punctuation">: </span>application/json</span><br><span class="line"></span><br><span class="line"><span class="language-prolog">&#123;</span></span><br><span class="line"><span class="language-prolog">  <span class="string">&quot;client_name&quot;</span>: <span class="string">&quot;My MCP Client&quot;</span>,</span></span><br><span class="line"><span class="language-prolog">  <span class="string">&quot;redirect_uris&quot;</span>: [<span class="string">&quot;https://client.example.com/callback&quot;</span>],</span></span><br><span class="line"><span class="language-prolog">  <span class="string">&quot;grant_types&quot;</span>: [<span class="string">&quot;authorization_code&quot;</span>],</span></span><br><span class="line"><span class="language-prolog">  <span class="string">&quot;response_types&quot;</span>: [<span class="string">&quot;code&quot;</span>]</span></span><br><span class="line"><span class="language-prolog">&#125;</span></span><br></pre></td></tr></table></figure>
+
+<p>The server validates the payload, persists the client, and returns identifiers—often including a <code>client_id</code>:</p>
+<figure class="highlight http"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br></pre></td><td class="code"><pre><span class="line"><span class="meta">HTTP/1.1</span> <span class="number">201</span> Created</span><br><span class="line"><span class="attribute">Content-Type</span><span class="punctuation">: </span>application/json</span><br><span class="line"></span><br><span class="line"><span class="language-prolog">&#123;</span></span><br><span class="line"><span class="language-prolog">  <span class="string">&quot;client_id&quot;</span>: <span class="string">&quot;s6BhdRkqt3&quot;</span>,</span></span><br><span class="line"><span class="language-prolog">  <span class="string">&quot;client_secret&quot;</span>: <span class="string">&quot;cf136dc3c1fc93f31185e5885805d&quot;</span>,</span></span><br><span class="line"><span class="language-prolog">  <span class="string">&quot;client_id_issued_at&quot;</span>: <span class="number">1748534400</span>,</span></span><br><span class="line"><span class="language-prolog">  <span class="string">&quot;client_secret_expires_at&quot;</span>: <span class="number">0</span>,</span></span><br><span class="line"><span class="language-prolog">  <span class="string">&quot;registration_access_token&quot;</span>: <span class="string">&quot;reg-23410913-abewfq.123483&quot;</span>,</span></span><br><span class="line"><span class="language-prolog">  <span class="string">&quot;registration_client_uri&quot;</span>: <span class="string">&quot;https://auth.example.com/register/s6BhdRkqt3&quot;</span>,</span></span><br><span class="line"><span class="language-prolog">  <span class="string">&quot;redirect_uris&quot;</span>: [<span class="string">&quot;https://client.example.com/callback&quot;</span>],</span></span><br><span class="line"><span class="language-prolog">  <span class="string">&quot;grant_types&quot;</span>: [<span class="string">&quot;authorization_code&quot;</span>],</span></span><br><span class="line"><span class="language-prolog">  <span class="string">&quot;response_types&quot;</span>: [<span class="string">&quot;code&quot;</span>]</span></span><br><span class="line"><span class="language-prolog">&#125;</span></span><br></pre></td></tr></table></figure>
+
+<p>Note that a <strong>client_secret</strong> only shows up for <strong>confidential</strong> clients that can store secrets safely. Most MCP clients are <strong>public</strong> clients using PKCE, so they typically do not need a secret at all.</p>
+<p>DCR was the first recommended dynamic-registration path in the MCP authorization world—but it comes with two pain points:</p>
+<ul>
+<li>The authorization server must <strong>store and lifecycle-manage</strong> a growing pile of registration records—operational overhead adds up fast.</li>
+<li>Dynamically submitted metadata is <strong>hard to authenticate</strong>. An attacker can copy a legitimate registration payload and create a look-alike client, which opens the door to <strong>phishing-style</strong> abuse.</li>
+</ul>
+<p>Because of that, the MCP project <strong>no longer prefers DCR</strong> and points implementers toward <strong>CIMD</strong> instead. Smart design, right?</p>
+<h5 id="CIMD"><a href="#CIMD" class="headerlink" title="CIMD"></a>CIMD</h5><p>CIMD takes a clever turn: publish the same client metadata JSON at a stable <strong>HTTPS URL</strong>, and use that URL as the <strong><code>client_id</code></strong>. The rest of the OAuth flow stays familiar. For example:</p>
+<figure class="highlight json"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line"><span class="punctuation">&#123;</span></span><br><span class="line">  <span class="attr">&quot;client_id&quot;</span><span class="punctuation">:</span> <span class="string">&quot;https://app.example.com/oauth/client-metadata.json&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;client_name&quot;</span><span class="punctuation">:</span> <span class="string">&quot;Example MCP Client&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;client_uri&quot;</span><span class="punctuation">:</span> <span class="string">&quot;https://app.example.com&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;redirect_uris&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="string">&quot;https://app.example.com/callback&quot;</span><span class="punctuation">]</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;grant_types&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="string">&quot;authorization_code&quot;</span><span class="punctuation">]</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;response_types&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="string">&quot;code&quot;</span><span class="punctuation">]</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;token_endpoint_auth_method&quot;</span><span class="punctuation">:</span> <span class="string">&quot;none&quot;</span></span><br><span class="line"><span class="punctuation">&#125;</span></span><br></pre></td></tr></table></figure>
+
+<p>When the authorization server sees a <code>client_id</code> that is an HTTPS URL—not an opaque string—it fetches the document from that URL and continues validation from there.</p>
+<p>That cuts down registry churn on the authorization server, but the bigger win is <strong>security</strong>.</p>
+<p>Trust comes from <strong>HTTPS</strong> and <strong>control of that URL</strong>. When the AS pulls client metadata, it always knows <strong>which domain</strong> served the document. The domain becomes a foundation for risk and trust decisions—something DCR struggles to replicate at scale:</p>
+<ul>
+<li>First time a domain shows up, the AS can prompt the user for an extra confirmation step—similar to a browser warning about an unfamiliar download source.</li>
+<li>If clients under a domain have been authorized widely without incidents, the AS can gradually relax friction for that domain.</li>
+<li>The AS can maintain an allowlist of verified domains, fast-path trusted tenants, and block suspicious ones.</li>
+</ul>
+<p>Next step, let us see this in a hands-on demo.</p>
+<h2 id="Demo"><a href="#Demo" class="headerlink" title="Demo"></a>Demo</h2><p>This demo relies on three main pieces:</p>
+<ul>
+<li><strong>FastMCP</strong> — MCP client and server</li>
+<li><strong>Entra ID</strong> — OAuth provider. Entra’s CIMD support is still in <strong>beta</strong>, so <strong>FastMCP</strong> uses a proxy layer that implements what CIMD expects from the authorization server (more detail below).</li>
+<li><strong>Azure API Gateway</strong> — hosts an API that returns the CIMD registration JSON directly.</li>
+</ul>
+<img src="/images/how-can-mcp-oauth-clients-skip-pre-registration-from-dcr-to-cimd/Pasted%20image%2020261130164734.png" alt="" >
+
+<h5 id="Azure-API-Gateway-configuration"><a href="#Azure-API-Gateway-configuration" class="headerlink" title="Azure API Gateway configuration"></a>Azure API Gateway configuration</h5><p>We created a gateway at <code>https://mcp-cimd-test.azure-api.net</code>:</p>
+<img src="/images/how-can-mcp-oauth-clients-skip-pre-registration-from-dcr-to-cimd/Pasted%20image%2020261130170701.png" alt="" >
+
+<p>On that gateway we defined <code>/mcpcimd/cimd</code> with an inbound <strong><code>return-response</code></strong> policy so GET requests return client metadata. The <code>client_id</code> field <strong>must exactly match</strong> this URL path.</p>
+<figure class="highlight xml"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br></pre></td><td class="code"><pre><span class="line"><span class="tag">&lt;<span class="name">policies</span>&gt;</span></span><br><span class="line">    <span class="tag">&lt;<span class="name">inbound</span>&gt;</span></span><br><span class="line">        <span class="tag">&lt;<span class="name">choose</span>&gt;</span></span><br><span class="line">            <span class="tag">&lt;<span class="name">when</span> <span class="attr">condition</span>=<span class="string">&quot;@(context.Request.Method != &quot;</span><span class="attr">GET</span>&quot;)&quot;&gt;</span></span><br><span class="line">                <span class="tag">&lt;<span class="name">return-response</span>&gt;</span></span><br><span class="line">                    <span class="tag">&lt;<span class="name">set-status</span> <span class="attr">code</span>=<span class="string">&quot;405&quot;</span> <span class="attr">reason</span>=<span class="string">&quot;Method Not Allowed&quot;</span> /&gt;</span></span><br><span class="line">                <span class="tag">&lt;/<span class="name">return-response</span>&gt;</span></span><br><span class="line">            <span class="tag">&lt;/<span class="name">when</span>&gt;</span></span><br><span class="line">        <span class="tag">&lt;/<span class="name">choose</span>&gt;</span></span><br><span class="line">        <span class="tag">&lt;<span class="name">return-response</span>&gt;</span></span><br><span class="line">            <span class="tag">&lt;<span class="name">set-status</span> <span class="attr">code</span>=<span class="string">&quot;200&quot;</span> <span class="attr">reason</span>=<span class="string">&quot;OK&quot;</span> /&gt;</span></span><br><span class="line">            <span class="tag">&lt;<span class="name">set-header</span> <span class="attr">name</span>=<span class="string">&quot;Content-Type&quot;</span> <span class="attr">exists-action</span>=<span class="string">&quot;override&quot;</span>&gt;</span></span><br><span class="line">                <span class="tag">&lt;<span class="name">value</span>&gt;</span>application/json; charset=utf-8<span class="tag">&lt;/<span class="name">value</span>&gt;</span></span><br><span class="line">            <span class="tag">&lt;/<span class="name">set-header</span>&gt;</span></span><br><span class="line">            <span class="tag">&lt;<span class="name">set-header</span> <span class="attr">name</span>=<span class="string">&quot;Cache-Control&quot;</span> <span class="attr">exists-action</span>=<span class="string">&quot;override&quot;</span>&gt;</span></span><br><span class="line">                <span class="tag">&lt;<span class="name">value</span>&gt;</span>public, max-age=3600<span class="tag">&lt;/<span class="name">value</span>&gt;</span></span><br><span class="line">            <span class="tag">&lt;/<span class="name">set-header</span>&gt;</span></span><br><span class="line">            <span class="tag">&lt;<span class="name">set-body</span>&gt;</span>@&#123;</span><br><span class="line">                return JsonConvert.SerializeObject(new &#123;</span><br><span class="line">                    client_id = &quot;https://mcp-cimd-test.azure-api.net/mcpcimd/cimd&quot;,</span><br><span class="line">                    client_name = &quot;My Application&quot;,</span><br><span class="line">                    redirect_uris = new[] &#123;</span><br><span class="line">                        &quot;http://localhost:8765/callback&quot;</span><br><span class="line">                    &#125;,</span><br><span class="line">                    token_endpoint_auth_method = &quot;none&quot;,</span><br><span class="line">                    grant_types = new[] &#123;</span><br><span class="line">                        &quot;authorization_code&quot;</span><br><span class="line">                    &#125;,</span><br><span class="line">                    response_types = new[] &#123;</span><br><span class="line">                        &quot;code&quot;</span><br><span class="line">                    &#125;</span><br><span class="line">                &#125;);</span><br><span class="line">            &#125;<span class="tag">&lt;/<span class="name">set-body</span>&gt;</span></span><br><span class="line">        <span class="tag">&lt;/<span class="name">return-response</span>&gt;</span></span><br><span class="line">    <span class="tag">&lt;/<span class="name">inbound</span>&gt;</span></span><br><span class="line">    <span class="tag">&lt;<span class="name">backend</span>&gt;</span></span><br><span class="line">        <span class="tag">&lt;<span class="name">base</span> /&gt;</span></span><br><span class="line">    <span class="tag">&lt;/<span class="name">backend</span>&gt;</span></span><br><span class="line">    <span class="tag">&lt;<span class="name">outbound</span>&gt;</span></span><br><span class="line">        <span class="tag">&lt;<span class="name">base</span> /&gt;</span></span><br><span class="line">    <span class="tag">&lt;/<span class="name">outbound</span>&gt;</span></span><br><span class="line">    <span class="tag">&lt;<span class="name">on-error</span>&gt;</span></span><br><span class="line">        <span class="tag">&lt;<span class="name">base</span> /&gt;</span></span><br><span class="line">    <span class="tag">&lt;/<span class="name">on-error</span>&gt;</span></span><br><span class="line"><span class="tag">&lt;/<span class="name">policies</span>&gt;</span></span><br></pre></td></tr></table></figure>
+
+<h5 id="MCP-client-implementation"><a href="#MCP-client-implementation" class="headerlink" title="MCP client implementation"></a>MCP client implementation</h5><p>On the client, we set <code>client_metadata_url</code> to the gateway endpoint above:</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">import</span> asyncio</span><br><span class="line"><span class="keyword">from</span> client_logging <span class="keyword">import</span> enable_client_logging</span><br><span class="line"><span class="keyword">from</span> fastmcp <span class="keyword">import</span> Client</span><br><span class="line"><span class="keyword">from</span> fastmcp.client.auth <span class="keyword">import</span> OAuth</span><br><span class="line"></span><br><span class="line"><span class="keyword">async</span> <span class="keyword">def</span> <span class="title function_">main</span>() -&gt; <span class="literal">None</span>:</span><br><span class="line">    <span class="keyword">async</span> <span class="keyword">with</span> Client(</span><br><span class="line">        <span class="string">&quot;http://localhost:8000/mcp&quot;</span>,</span><br><span class="line">        auth=OAuth(</span><br><span class="line">            client_metadata_url=<span class="string">&quot;https://mcp-cimd-test.azure-api.net/mcpcimd/cimd&quot;</span>,</span><br><span class="line">            callback_port=<span class="number">8765</span>,</span><br><span class="line">        ),</span><br><span class="line">    ) <span class="keyword">as</span> client:</span><br><span class="line">        result = <span class="keyword">await</span> client.call_tool(<span class="string">&quot;get_user_info&quot;</span>)</span><br><span class="line">        user_info = result.data</span><br><span class="line">        <span class="built_in">print</span>(<span class="string">f&quot;Azure user: <span class="subst">&#123;user_info[<span class="string">&#x27;username&#x27;</span>]&#125;</span>&quot;</span>)</span><br><span class="line">        <span class="built_in">print</span>(<span class="string">f&quot;Name: <span class="subst">&#123;user_info[<span class="string">&#x27;name&#x27;</span>]&#125;</span>&quot;</span>)</span><br><span class="line"></span><br><span class="line"><span class="keyword">if</span> __name__ == <span class="string">&quot;__main__&quot;</span>:</span><br><span class="line">    asyncio.run(main())</span><br></pre></td></tr></table></figure>
+
+<p>When you run the client, the consent UI highlights <strong>domain-based trust</strong>—a hallmark of the CIMD mode.</p>
+<img src="/images/how-can-mcp-oauth-clients-skip-pre-registration-from-dcr-to-cimd/Pasted%20image%2020261130164929.png" alt="" >
+
+<h5 id="MCP-server-logs"><a href="#MCP-server-logs" class="headerlink" title="MCP server logs"></a>MCP server logs</h5><p>The server side is more involved; I will save a dedicated deep dive for a future article. For now, the logs tell the real story:</p>
+<img src="/images/how-can-mcp-oauth-clients-skip-pre-registration-from-dcr-to-cimd/Pasted%20image%2020261130171633.png" alt="" >
+
+<p>From the log sequence you can read the authorization path end to end:</p>
+<ol>
+<li><strong>First connection</strong> — the client connects without a token, validation fails, and you see <strong>401</strong>.</li>
+<li><strong>Resource discovery</strong> — the client starts discovery and calls <code>/.well-known/oauth-protected-resource/mcp</code> (PRM):</li>
+</ol>
+<figure class="highlight json"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line"><span class="punctuation">&#123;</span></span><br><span class="line">	<span class="attr">&quot;resource&quot;</span><span class="punctuation">:</span><span class="string">&quot;http://localhost:8000/mcp&quot;</span><span class="punctuation">,</span></span><br><span class="line">	<span class="attr">&quot;authorization_servers&quot;</span><span class="punctuation">:</span><span class="punctuation">[</span><span class="string">&quot;http://localhost:8000/&quot;</span><span class="punctuation">]</span><span class="punctuation">,</span></span><br><span class="line">	<span class="attr">&quot;scopes_supported&quot;</span><span class="punctuation">:</span><span class="punctuation">[</span><span class="string">&quot;read&quot;</span><span class="punctuation">]</span><span class="punctuation">,</span></span><br><span class="line">	<span class="attr">&quot;bearer_methods_supported&quot;</span><span class="punctuation">:</span><span class="punctuation">[</span><span class="string">&quot;header&quot;</span><span class="punctuation">]</span></span><br><span class="line"><span class="punctuation">&#125;</span></span><br></pre></td></tr></table></figure>
+
+<ol start="3">
+<li><strong>Authorization-server discovery</strong> — next it calls <code>/.well-known/oauth-authorization-server</code> (ASM):</li>
+</ol>
+<figure class="highlight json"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><span class="line"><span class="punctuation">&#123;</span></span><br><span class="line">	<span class="attr">&quot;issuer&quot;</span><span class="punctuation">:</span><span class="string">&quot;http://localhost:8000/&quot;</span><span class="punctuation">,</span></span><br><span class="line">	<span class="attr">&quot;authorization_endpoint&quot;</span><span class="punctuation">:</span><span class="string">&quot;http://localhost:8000/authorize&quot;</span><span class="punctuation">,</span></span><br><span class="line">	<span class="attr">&quot;token_endpoint&quot;</span><span class="punctuation">:</span><span class="string">&quot;http://localhost:8000/token&quot;</span><span class="punctuation">,</span></span><br><span class="line">	<span class="attr">&quot;registration_endpoint&quot;</span><span class="punctuation">:</span><span class="string">&quot;http://localhost:8000/register&quot;</span><span class="punctuation">,</span></span><br><span class="line">	<span class="attr">&quot;scopes_supported&quot;</span><span class="punctuation">:</span><span class="punctuation">[</span><span class="string">&quot;read&quot;</span><span class="punctuation">]</span><span class="punctuation">,</span></span><br><span class="line">	<span class="attr">&quot;response_types_supported&quot;</span><span class="punctuation">:</span><span class="punctuation">[</span><span class="string">&quot;code&quot;</span><span class="punctuation">]</span><span class="punctuation">,</span></span><br><span class="line">	<span class="attr">&quot;grant_types_supported&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="string">&quot;authorization_code&quot;</span><span class="punctuation">,</span><span class="string">&quot;refresh_token&quot;</span><span class="punctuation">]</span><span class="punctuation">,</span></span><br><span class="line">	<span class="attr">&quot;token_endpoint_auth_methods_supported&quot;</span><span class="punctuation">:</span><span class="punctuation">[</span><span class="string">&quot;none&quot;</span><span class="punctuation">,</span><span class="string">&quot;private_key_jwt&quot;</span><span class="punctuation">]</span><span class="punctuation">,</span></span><br><span class="line">	<span class="attr">&quot;code_challenge_methods_supported&quot;</span><span class="punctuation">:</span><span class="punctuation">[</span><span class="string">&quot;S256&quot;</span><span class="punctuation">]</span><span class="punctuation">,</span></span><br><span class="line">	<span class="attr">&quot;client_id_metadata_document_supported&quot;</span><span class="punctuation">:</span><span class="literal"><span class="keyword">true</span></span><span class="punctuation">,</span></span><br><span class="line">	<span class="attr">&quot;authorization_response_iss_parameter_supported&quot;</span><span class="punctuation">:</span><span class="literal"><span class="keyword">true</span></span></span><br><span class="line"><span class="punctuation">&#125;</span></span><br></pre></td></tr></table></figure>
+
+<p>The smoking gun is <strong><code>client_id_metadata_document_supported: true</code></strong>. The authorization server advertises CIMD, so the client chooses CIMD over DCR—you will <strong>not</strong> see a call to the <code>register</code> endpoint in the logs. Great, right?</p>
+<ol start="4">
+<li><strong>Fetch CIMD</strong> — the MCP server loads registration metadata from the URL the client supplied and validates it.</li>
+<li><strong>Authorize</strong> — the <code>authorize</code> request uses our gateway URL as <code>client_id</code>; the rest of the flow is standard OAuth.</li>
+</ol>
+<h2 id="Summary"><a href="#Summary" class="headerlink" title="Summary"></a>Summary</h2><p>MCP OAuth layers <strong>ASM</strong>, <strong>PRM</strong>, and related discovery on top of OAuth 2.1 so clients can map out the authorization chain automatically. Agent scenarios still need <strong>dynamic registration</strong>, because you cannot pre-register every client against every MCP server you might hit.</p>
+<p>Early guidance favored <strong>DCR (RFC 7591)</strong>, but it forces the authorization server to persist client records, raises verification cost, and makes spoofed client metadata easier to abuse. MCP now prefers <strong>CIMD</strong>: host client metadata at an HTTPS URL, use that URL as <code>client_id</code>, and let the AS fetch and validate—anchoring trust in <strong>the domain and TLS</strong>.</p>
+<p>Our demo exposed CIMD JSON on <strong>Azure API Gateway</strong>, pointed <strong>FastMCP</strong> at it via <code>client_metadata_url</code>, and completed authorization with <strong>Entra ID</strong> (via the CIMD-aware proxy). The logs show the familiar PRM → ASM discovery order, and when <code>client_id_metadata_document_supported</code> is true, the happy path skips <code>register</code> entirely.</p>
+<p>I will go deeper into server-side code in a follow-up article—stay tuned if you want the full implementation breakdown.</p>
+
+      
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+        <div class="post-eof"></div>
+      
+    </footer>
+  </article>
+</div>
+
+
+
 
     
 
@@ -202,9 +358,15 @@
         <i class="far fa-calendar"></i>
       </span>
       <span class="post-meta-item-text">Posted on</span>
-      
 
-      <time title="Created: 2026-11-25 10:30:00 / Modified: 02:32:26" itemprop="dateCreated datePublished" datetime="2026-11-25T10:30:00+00:00">2026-11-25</time>
+      <time title="Created: 2026-11-25 10:30:00" itemprop="dateCreated datePublished" datetime="2026-11-25T10:30:00+00:00">2026-11-25</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar-check"></i>
+      </span>
+      <span class="post-meta-item-text">Edited on</span>
+      <time title="Modified: 2026-12-01 01:35:54" itemprop="dateModified" datetime="2026-12-01T01:35:54+00:00">2026-12-01</time>
     </span>
 
   
@@ -354,7 +516,7 @@
         <i class="far fa-calendar-check"></i>
       </span>
       <span class="post-meta-item-text">Edited on</span>
-      <time title="Modified: 2026-11-25 02:32:26" itemprop="dateModified" datetime="2026-11-25T02:32:26+00:00">2026-11-25</time>
+      <time title="Modified: 2026-12-01 01:35:54" itemprop="dateModified" datetime="2026-12-01T01:35:54+00:00">2026-12-01</time>
     </span>
 
   
@@ -468,7 +630,7 @@
         <i class="far fa-calendar-check"></i>
       </span>
       <span class="post-meta-item-text">Edited on</span>
-      <time title="Modified: 2026-11-25 02:32:26" itemprop="dateModified" datetime="2026-11-25T02:32:26+00:00">2026-11-25</time>
+      <time title="Modified: 2026-12-01 01:35:54" itemprop="dateModified" datetime="2026-12-01T01:35:54+00:00">2026-12-01</time>
     </span>
 
   
@@ -596,7 +758,7 @@
         <i class="far fa-calendar-check"></i>
       </span>
       <span class="post-meta-item-text">Edited on</span>
-      <time title="Modified: 2026-11-25 02:32:26" itemprop="dateModified" datetime="2026-11-25T02:32:26+00:00">2026-11-25</time>
+      <time title="Modified: 2026-12-01 01:35:54" itemprop="dateModified" datetime="2026-12-01T01:35:54+00:00">2026-12-01</time>
     </span>
 
   
@@ -766,7 +928,7 @@
         <i class="far fa-calendar-check"></i>
       </span>
       <span class="post-meta-item-text">Edited on</span>
-      <time title="Modified: 2026-11-25 02:32:26" itemprop="dateModified" datetime="2026-11-25T02:32:26+00:00">2026-11-25</time>
+      <time title="Modified: 2026-12-01 01:35:54" itemprop="dateModified" datetime="2026-12-01T01:35:54+00:00">2026-12-01</time>
     </span>
 
   
@@ -871,7 +1033,7 @@
         <i class="far fa-calendar-check"></i>
       </span>
       <span class="post-meta-item-text">Edited on</span>
-      <time title="Modified: 2026-11-25 02:32:26" itemprop="dateModified" datetime="2026-11-25T02:32:26+00:00">2026-11-25</time>
+      <time title="Modified: 2026-12-01 01:35:54" itemprop="dateModified" datetime="2026-12-01T01:35:54+00:00">2026-12-01</time>
     </span>
 
   
@@ -1058,7 +1220,7 @@
         <i class="far fa-calendar-check"></i>
       </span>
       <span class="post-meta-item-text">Edited on</span>
-      <time title="Modified: 2026-11-25 02:32:26" itemprop="dateModified" datetime="2026-11-25T02:32:26+00:00">2026-11-25</time>
+      <time title="Modified: 2026-12-01 01:35:54" itemprop="dateModified" datetime="2026-12-01T01:35:54+00:00">2026-12-01</time>
     </span>
 
   
@@ -1211,7 +1373,7 @@
         <i class="far fa-calendar-check"></i>
       </span>
       <span class="post-meta-item-text">Edited on</span>
-      <time title="Modified: 2026-11-25 02:32:26" itemprop="dateModified" datetime="2026-11-25T02:32:26+00:00">2026-11-25</time>
+      <time title="Modified: 2026-12-01 01:35:54" itemprop="dateModified" datetime="2026-12-01T01:35:54+00:00">2026-12-01</time>
     </span>
 
   
@@ -1335,7 +1497,7 @@
         <i class="far fa-calendar-check"></i>
       </span>
       <span class="post-meta-item-text">Edited on</span>
-      <time title="Modified: 2026-11-25 02:32:26" itemprop="dateModified" datetime="2026-11-25T02:32:26+00:00">2026-11-25</time>
+      <time title="Modified: 2026-12-01 01:35:54" itemprop="dateModified" datetime="2026-12-01T01:35:54+00:00">2026-12-01</time>
     </span>
 
   
@@ -1461,132 +1623,6 @@
 <h3 id="Conclusion"><a href="#Conclusion" class="headerlink" title="Conclusion"></a>Conclusion</h3><p>The new OAuth extension for AI agents is needed because AI changes the unit of trust.</p>
 <p>Standard Authorization Code Flow assumes the client application is the meaningful actor. Token Exchange assumes delegated authority can be transformed across service boundaries. But AI agents sit between those two models: they need fresh user consent like an interactive client flow, and they need explicit delegation semantics like a multi-hop service flow.</p>
 <p>That is why a new extension makes sense. It allows OAuth to move from a world where “an app gets a token for a user” to a world where “a specific agent is delegated limited authority to act for a user, and every party in the system can see and verify that fact.”</p>
-
-      
-    </div>
-
-    
-    
-    
-
-    <footer class="post-footer">
-        <div class="post-eof"></div>
-      
-    </footer>
-  </article>
-</div>
-
-
-
-
-    
-
-
-<div class="post-block">
-  
-  
-
-  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
-    <link itemprop="mainEntityOfPage" href="https://organicprogrammer.com/2026/10/10/oauth-2-0-token-exchange-laying-the-foundation-for-ai-agent-authorization/">
-
-    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
-      <meta itemprop="image" content="/images/avatar.gif">
-      <meta itemprop="name" content="Chris Bao">
-    </span>
-
-    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
-      <meta itemprop="name" content="Chris Bao's Blog">
-      <meta itemprop="description" content="">
-    </span>
-
-    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
-      <meta itemprop="name" content=" | Chris Bao's Blog">
-      <meta itemprop="description" content="">
-    </span>
-      <header class="post-header">
-        <h2 class="post-title" itemprop="name headline">
-          <a href="/2026/10/10/oauth-2-0-token-exchange-laying-the-foundation-for-ai-agent-authorization/" class="post-title-link" itemprop="url">OAuth 2.0 Token Exchange - Laying the Foundation for AI Agent Authorization</a>
-        </h2>
-
-        <div class="post-meta-container">
-          <div class="post-meta">
-    <span class="post-meta-item">
-      <span class="post-meta-item-icon">
-        <i class="far fa-calendar"></i>
-      </span>
-      <span class="post-meta-item-text">Posted on</span>
-
-      <time title="Created: 2026-10-10 12:00:00" itemprop="dateCreated datePublished" datetime="2026-10-10T12:00:00+00:00">2026-10-10</time>
-    </span>
-    <span class="post-meta-item">
-      <span class="post-meta-item-icon">
-        <i class="far fa-calendar-check"></i>
-      </span>
-      <span class="post-meta-item-text">Edited on</span>
-      <time title="Modified: 2026-11-25 02:32:26" itemprop="dateModified" datetime="2026-11-25T02:32:26+00:00">2026-11-25</time>
-    </span>
-
-  
-</div>
-
-        </div>
-      </header>
-
-    
-    
-    
-    <div class="post-body" itemprop="articleBody">
-          <h2 id="Background"><a href="#Background" class="headerlink" title="Background"></a>Background</h2><p>In a previous article, I walked through the three most common OAuth 2.0 grant flows: <code>Authorization Code Flow</code>, <code>PKCE Flow</code>, and <code>Device Flow</code>. We looked at which scenarios and application types each one fits, what problems they solve, and how they differ in implementation.</p>
-<p>In this post, I will add another important flow: <code>Token Exchange</code>. After reading it, you should have a clearer picture of how token exchange works—and why that understanding pays off when you start thinking about <strong>AI Agent</strong> authorization. Let’s get started.</p>
-<img src="/images/oauth-2-0-token-exchange-laying-the-foundation-for-ai-agent-authorization/Securing_APIs_and_AI_Agents.png" alt="" >
-## What Is Token Exchange?
-
-<p>The <code>Token Exchange (RFC 8693)</code> flow is straightforward at a high level: when a client already holds a token, it asks the authorization server (Authorization Server) to issue a <strong>new</strong> token that is better suited to another service or another security context. You exchange an old token for a new one—hence <strong>Token Exchange</strong>.</p>
-<h2 id="Why-Do-We-Need-Token-Exchange"><a href="#Why-Do-We-Need-Token-Exchange" class="headerlink" title="Why Do We Need Token Exchange?"></a>Why Do We Need Token Exchange?</h2><p>Modern systems are usually made of many services and applications. <code>Token Exchange</code> is especially valuable for service-to-service communication and cross-boundary scenarios. Suppose an upstream API receives the user’s token and then needs to call a downstream API. Instead of forwarding the original user token everywhere, the upstream API can exchange it for a <strong>new</strong> token that is meant only for the downstream API. That pattern helps in several ways:</p>
-<ul>
-<li><strong>Matching audience</strong>: A user token is often issued for one specific API. The receiver should align with the token’s <code>aud</code> (audience). Otherwise you are accepting a token that was not minted for you—a classic <strong>trust boundary</strong> problem.</li>
-<li><strong>Appropriate scope</strong>: The original user token may carry permissions intended for the first API. If every downstream API keeps using that same token, they often end up with more authority than they need—the <strong>least privilege</strong> problem.</li>
-<li><strong>Explicit actor</strong>: User tokens usually do not carry delegation metadata. Downstream services often need to know who delegated access (delegator) and who is actually performing the action (actor).</li>
-<li><strong>Controlled token forwarding</strong>: If every hop only forwards the original user token—for example, browser → API gateway → service A → service B → service C—then any compromise of one service exposes a token that still works elsewhere. That is the <strong>blast radius</strong> problem.</li>
-</ul>
-<p>So the concerns <code>Token Exchange</code> addresses line up closely with how we think about network security:</p>
-<ul>
-<li><strong>Least privilege</strong>: Every component gets only the access it needs.</li>
-<li><strong>Trust boundary</strong>: A token issued for Service A should not be automatically trusted by Service B.</li>
-<li><strong>Context</strong>: Do not only ask “Is this token valid?”—also ask “Valid <strong>for whom</strong>? <strong>For what</strong>?”</li>
-<li><strong>Defense in depth</strong>: Even if one token leaks, limit where it can be used.</li>
-<li><strong>Blast radius reduction</strong>: Keep token compromise as local as possible instead of spreading across the whole system.</li>
-<li><strong>Auditability and attribution</strong>: Know who the user is and which service is acting.</li>
-<li><strong>Explicit delegation</strong>: Make delegation visible; do not let one party silently inherit another’s rights.</li>
-</ul>
-<p>Unlike other OAuth flows, <code>Token Exchange</code> centers on a concept that matters a lot for AI agents: <strong>delegation</strong>. That is why I see it as groundwork for agent authorization.</p>
-<h2 id="Impersonation-vs-Delegation"><a href="#Impersonation-vs-Delegation" class="headerlink" title="Impersonation vs Delegation"></a>Impersonation vs Delegation</h2><p>The <code>Token Exchange</code> specification spends considerable effort distinguishing <strong>impersonation</strong> from <strong>delegation</strong>. Let’s walk through a concrete example.</p>
-<p>Assume this setup:</p>
-<ul>
-<li>User: <code>Alice</code></li>
-<li>Frontend service: <code>orders-web</code></li>
-<li>Backend service: <code>inventory-api</code></li>
-<li>Authorization server: <code>auth.example.com</code></li>
-</ul>
-<p>Alice uses the frontend. <code>orders-web</code> holds Alice’s token but needs a <strong>new</strong> token scoped for <code>inventory-api</code>. <code>Token Exchange</code> covers two patterns: <strong>impersonation</strong> and <strong>delegation</strong>.</p>
-<h4 id="Impersonation"><a href="#Impersonation" class="headerlink" title="Impersonation"></a>Impersonation</h4><p>In the <strong>impersonation</strong> case, <code>orders-web</code> requests a token that lets it <strong>act as Alice</strong> when calling <code>inventory-api</code>:</p>
-<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line">POST /token HTTP/1.1</span><br><span class="line">Host: auth.example.com</span><br><span class="line">Content-Type: application/x-www-form-urlencoded</span><br><span class="line">Authorization: Basic b3JkZXJzLXdlYjpzZWNyZXQ=</span><br><span class="line"></span><br><span class="line">grant_type=urn:ietf:params:oauth:grant-type:token-exchange&amp;</span><br><span class="line">subject_token=user-access-token&amp;</span><br><span class="line">subject_token_type=urn:ietf:params:oauth:token-type:access_token&amp;</span><br><span class="line">audience=inventory-api</span><br></pre></td></tr></table></figure>
-
-<p><code>subject_token</code> is the subject’s token—in our story, Alice’s original user token. That identity shows up in the new token’s <code>sub</code> claim. <code>audience</code> is the intended recipient API, here <code>inventory-api</code>.</p>
-<p>Key claims in the new token:</p>
-<figure class="highlight json"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line"><span class="punctuation">&#123;</span></span><br><span class="line">  <span class="attr">&quot;sub&quot;</span><span class="punctuation">:</span> <span class="string">&quot;alice&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;aud&quot;</span><span class="punctuation">:</span> <span class="string">&quot;inventory-api&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;scope&quot;</span><span class="punctuation">:</span> <span class="string">&quot;inventory.read&quot;</span></span><br><span class="line"><span class="punctuation">&#125;</span></span><br></pre></td></tr></table></figure>
-
-<p>From <code>inventory-api</code>‘s perspective, the token is <strong>about Alice</strong>. It has no signal that <code>orders-web</code> is the caller. That is why this pattern is called <strong>impersonation</strong>.</p>
-<h4 id="Delegation"><a href="#Delegation" class="headerlink" title="Delegation"></a>Delegation</h4><p>In the <strong>delegation</strong> case, <code>orders-web</code> sends a slightly richer request:</p>
-<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><span class="line">POST /token HTTP/1.1</span><br><span class="line">Host: auth.example.com</span><br><span class="line">Content-Type: application/x-www-form-urlencoded</span><br><span class="line">Authorization: Basic b3JkZXJzLXdlYjpzZWNyZXQ=</span><br><span class="line"></span><br><span class="line">grant_type=urn:ietf:params:oauth:grant-type:token-exchange&amp;</span><br><span class="line">subject_token=user-access-token&amp;</span><br><span class="line">subject_token_type=urn:ietf:params:oauth:token-type:access_token&amp;</span><br><span class="line">actor_token=orders-web-service-token&amp;</span><br><span class="line">actor_token_type=urn:ietf:params:oauth:token-type:access_token&amp;</span><br><span class="line">audience=inventory-api</span><br></pre></td></tr></table></figure>
-
-<p>Besides <code>subject_token</code>, the client also supplies <code>actor_token</code>—the token for the acting party, <code>orders-web</code>. That relationship appears in the <code>act</code> claim:</p>
-<figure class="highlight json"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line"><span class="punctuation">&#123;</span></span><br><span class="line">  <span class="attr">&quot;sub&quot;</span><span class="punctuation">:</span> <span class="string">&quot;alice&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;aud&quot;</span><span class="punctuation">:</span> <span class="string">&quot;inventory-api&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;scope&quot;</span><span class="punctuation">:</span> <span class="string">&quot;inventory.read&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;act&quot;</span><span class="punctuation">:</span> <span class="punctuation">&#123;</span></span><br><span class="line">    <span class="attr">&quot;sub&quot;</span><span class="punctuation">:</span> <span class="string">&quot;orders-web&quot;</span></span><br><span class="line">  <span class="punctuation">&#125;</span></span><br><span class="line"><span class="punctuation">&#125;</span></span><br></pre></td></tr></table></figure>
-
-<p>Now <code>inventory-api</code> can see: the request concerns Alice, and <strong>orders-web</strong> is the actor performing the call on her behalf. That is <strong>delegation</strong>.</p>
-<p>Great—once delegation is clear, the next question is natural: what does this mean for <strong>AI Agent</strong> authorization?</p>
-<h2 id="AI-Agent-Scenarios"><a href="#AI-Agent-Scenarios" class="headerlink" title="AI Agent Scenarios"></a>AI Agent Scenarios</h2><p>Compared with traditional apps, AI agents stand out because of <strong>autonomy</strong>: an agent can decide its own next steps. One client application may host <strong>multiple</strong> agents, each able to act on its own. For AI agents, an explicit delegation chain is not a nice-to-have—it is often required. That is a big reason many agent authorization designs lean on <strong>Token Exchange</strong>.</p>
-<p>For example, <strong>AWS AgentCore</strong> and <strong>Azure Foundry Agent</strong> both support <strong>On-Behalf-Of Token Exchange</strong>-style authorization. I will dig into how those implementations work in upcoming posts—stay tuned!</p>
 
       
     </div>
