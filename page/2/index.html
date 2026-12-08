@@ -143,12 +143,12 @@
   <nav class="site-state">
       <div class="site-state-item site-state-posts">
         <a href="/archives/">
-          <span class="site-state-item-count">83</span>
+          <span class="site-state-item-count">84</span>
           <span class="site-state-item-name">posts</span>
         </a>
       </div>
       <div class="site-state-item site-state-tags">
-        <span class="site-state-item-count">50</span>
+        <span class="site-state-item-count">51</span>
         <span class="site-state-item-name">tags</span>
       </div>
   </nav>
@@ -165,6 +165,194 @@
     </div>
 
     <div class="main-inner index posts-expand">
+
+    
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
+    <link itemprop="mainEntityOfPage" href="https://organicprogrammer.com/2026/10/10/one-ietf-draft-two-old-flows-how-oauth-could-delegate-to-a-specific-agent/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="Chris Bao">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Chris Bao's Blog">
+      <meta itemprop="description" content="">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content=" | Chris Bao's Blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h2 class="post-title" itemprop="name headline">
+          <a href="/2026/10/10/one-ietf-draft-two-old-flows-how-oauth-could-delegate-to-a-specific-agent/" class="post-title-link" itemprop="url">One IETF Draft, Two Old Flows - How OAuth Could Delegate to a Specific Agent</a>
+        </h2>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">Posted on</span>
+
+      <time title="Created: 2026-10-10 13:00:00" itemprop="dateCreated datePublished" datetime="2026-10-10T13:00:00+00:00">2026-10-10</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar-check"></i>
+      </span>
+      <span class="post-meta-item-text">Edited on</span>
+      <time title="Modified: 2026-12-08 07:30:14" itemprop="dateModified" datetime="2026-12-08T07:30:14+00:00">2026-12-08</time>
+    </span>
+
+  
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+          <img src="/images/one-ietf-draft-two-old-flows-how-oauth-could-delegate-to-a-specific-agent/Why_AI_Agents_Need_OAuth%201.png" alt="" >
+## Why AI Agents Need a New OAuth Extension
+
+<p>OAuth 2.0 was designed in an era where the main security question was straightforward: how can a user authorize an application to access a protected resource? That model still works well for traditional web apps and APIs, but AI agents introduce a new kind of actor into the system. An AI agent is not just a browser, not just a backend service, and not merely a normal client application. It is a decision-making component that can interpret user goals, choose actions, and call tools or APIs with a degree of autonomy. That shift matters for authorization.</p>
+<p>To understand why a new OAuth extension is needed for AI agents, it helps to start with the two existing patterns: the standard Authorization Code Flow and OAuth Token Exchange. Both solve important problems. But neither fully captures what it means for a specific AI agent to act on behalf of a user.</p>
+<h3 id="1-What-the-Standard-Authorization-Code-Flow-Solves"><a href="#1-What-the-Standard-Authorization-Code-Flow-Solves" class="headerlink" title="1. What the Standard Authorization Code Flow Solves"></a>1. What the Standard Authorization Code Flow Solves</h3><p>The standard Authorization Code Flow for a server-side web app is built around a simple trust model.</p>
+<p>A user is redirected to the authorization server, signs in, and grants consent. The authorization server then returns an authorization code to the application. The backend redeems that code using its <code>client_id</code> and <code>client_secret</code>, and receives tokens. The basic meaning of this flow is clear:</p>
+<ul>
+<li>the user approved access</li>
+<li>the application proved its identity as the registered client</li>
+<li>the authorization server issued tokens based on that combination</li>
+</ul>
+<p>This is a strong design for classic web applications because it binds user approval to a trusted confidential client. It also protects the token exchange step by requiring the backend to authenticate itself with a <code>client_secret</code> or similar credential.</p>
+<p>However, this model only really understands two important parties:</p>
+<ul>
+<li>the <code>user</code></li>
+<li>the <code>client application</code></li>
+</ul>
+<p>That was enough when the client application was assumed to be the only meaningful actor. But in an AI system, that assumption starts to break down.</p>
+<h3 id="2-Why-the-Standard-Authorization-Code-Flow-Is-Not-Enough-for-AI-Agents"><a href="#2-Why-the-Standard-Authorization-Code-Flow-Is-Not-Enough-for-AI-Agents" class="headerlink" title="2. Why the Standard Authorization Code Flow Is Not Enough for AI Agents"></a>2. Why the Standard Authorization Code Flow Is Not Enough for AI Agents</h3><img src="/images/one-ietf-draft-two-old-flows-how-oauth-could-delegate-to-a-specific-agent/Pasted%20image%2020260609211837.png" alt="" >
+
+<p>Inside an AI application, there may be multiple internal agents with very different behaviors and risk profiles. One agent may summarize emails. Another may send messages. Another may create financial reports or call external systems. From a security point of view, those are not all the same thing.</p>
+<p>But standard Authorization Code Flow has no native way to express that distinction.</p>
+<p>When the user consents in the classic flow, the consent screen can say:</p>
+<ul>
+<li>this application wants access</li>
+<li>these scopes are requested</li>
+</ul>
+<p>What it cannot clearly say is:</p>
+<ul>
+<li>this specific agent inside the app wants to act for you</li>
+<li>this agent may read your calendar but not send email</li>
+<li>this agent is the one that will perform the next step autonomously</li>
+</ul>
+<p>In other words, the standard flow gives consent to the client, not to the internal actor. That creates a visibility gap. The authorization server knows which app received consent, but it does not know which agent inside that app is actually going to act. The resource server later sees a token, but it may only know the user and the client, not the specific agent making decisions.</p>
+<p>That gap becomes important because AI agents are not passive code paths. They can choose actions dynamically. They can chain tools together. They can operate across multiple hops. If the protocol cannot identify the acting agent, then user delegation becomes too coarse. The user is effectively authorizing the whole application, even if only one specific agent should be trusted for a given task.</p>
+<p>Fixing that gap might require richer delegation in the token, not just a better consent screen — which is why Token Exchange is often discussed alongside agents. </p>
+<h3 id="3-What-OAuth-Token-Exchange-Solves"><a href="#3-What-OAuth-Token-Exchange-Solves" class="headerlink" title="3. What OAuth Token Exchange Solves"></a>3. What OAuth Token Exchange Solves</h3><img src="/images/one-ietf-draft-two-old-flows-how-oauth-could-delegate-to-a-specific-agent/Token_Exchange_Security_Overview.png" alt="" >
+
+<p>OAuth Token Exchange, described in RFC 8693, addresses a similar problem in micro service architectures.</p>
+<p>It starts from the idea that one token is often the wrong token for the next hop. A frontend service may receive a user token, but a downstream API may need a different token with a different audience, narrower scope, or explicit delegation context. Instead of blindly forwarding the original token, the service can exchange it for a new one better suited for the downstream service.</p>
+<p>This is valuable for several reasons:</p>
+<ul>
+<li>it reduces scope</li>
+<li>it enforces correct audience boundaries</li>
+<li>it improves trust separation between services</li>
+<li>it can preserve delegation semantics using actor-related claims such as <code>act</code></li>
+</ul>
+<p>This is already much closer to the AI-agent problem than classic Authorization Code Flow is. Token Exchange understands that the entity presenting a token and the subject represented by that token may not be the same party. It gives us a more precise model for multi-hop systems.</p>
+<p>That is why Token Exchange feels like an important building block for agent security.</p>
+<h3 id="4-Why-Token-Exchange-Still-Is-Not-Enough-for-AI-Agents"><a href="#4-Why-Token-Exchange-Still-Is-Not-Enough-for-AI-Agents" class="headerlink" title="4. Why Token Exchange Still Is Not Enough for AI Agents"></a>4. Why Token Exchange Still Is Not Enough for AI Agents</h3><p>Even though Token Exchange is closer to what AI agents need, it still does not fully solve the problem.</p>
+<p>The biggest reason is that Token Exchange is mainly a back-channel mechanism. It assumes the calling service already has some token or authority and now wants to transform it into a different token for another context. That works well in service-to-service architectures. But AI-agent delegation often needs something more: explicit user consent in the front channel.</p>
+<p>An AI agent may decide that it now needs permission to access a new resource or perform a higher-risk action. At that moment, the system should not simply assume that the client can translate existing authority into agent authority. The user may need to be asked directly:</p>
+<ul>
+<li>do you allow this specific agent to act for you?</li>
+<li>do you allow it for these scopes?</li>
+<li>do you allow it in this context?</li>
+</ul>
+<p>Plain Token Exchange does not define that consent step. It helps you transform authority, but it does not define how the user approves a particular internal agent in the first place.</p>
+<p>There is also another limitation: Token Exchange can model delegation, but it does not make the AI agent a first-class identity in the end-to-end flow. In many AI systems, the real security question is not just “does the application have permission?” but “which exact agent is exercising that permission right now?” If that identity is not explicitly captured and verified, then the protocol cannot strongly bind user approval to the acting agent.</p>
+<h3 id="5-The-Core-Problem-AI-Agents-Create-a-New-Security-Boundary"><a href="#5-The-Core-Problem-AI-Agents-Create-a-New-Security-Boundary" class="headerlink" title="5. The Core Problem: AI Agents Create a New Security Boundary"></a>5. The Core Problem: AI Agents Create a New Security Boundary</h3><p>Traditional OAuth assumes the client application is the relevant unit of trust. In an AI system, that is no longer always true.</p>
+<p>The client is still important, but now there is a second boundary inside the client:</p>
+<ul>
+<li>the <code>client</code> is the application boundary</li>
+<li>the <code>agent</code> is the decision-making boundary</li>
+</ul>
+<p>That distinction matters because the agent is often the component that interprets intent and chooses actions. It is the one deciding whether to query a calendar, send a message, call a database, or invoke another tool. If the security system only sees the outer client, it misses the actual actor driving the behavior.</p>
+<p>This creates several risks:</p>
+<ul>
+<li>the user may consent to an application without understanding which agent will act</li>
+<li>one agent may misuse permissions intended for another agent</li>
+<li>the authorization server may be unable to verify that the same agent approved in the consent step is the one redeeming the delegation</li>
+<li>the resource server may be unable to audit which specific agent performed the action</li>
+</ul>
+<p>In short, AI agents introduce a new layer of autonomy, and that autonomy needs to become visible to the authorization system.</p>
+<h3 id="6-What-the-New-OAuth-Extension-Adds"><a href="#6-What-the-New-OAuth-Extension-Adds" class="headerlink" title="6. What the New OAuth Extension Adds"></a>6. What the New OAuth Extension Adds</h3><p>Although OAuth has not yet published a formal RFC for AI-agent authorization, the OAuth working group and individual developers have already contributed a number of approaches. This article walks through one such proposal as an example; other drafts and designs are worth exploring separately.</p>
+<p>That proposal is the draft OAuth 2.0 Extension: On-Behalf-Of User Authorization for AI Agents. <a target="_blank" rel="noopener" href="https://www.ietf.org/archive/id/draft-oauth-ai-agents-on-behalf-of-user-01.html">https://www.ietf.org/archive/id/draft-oauth-ai-agents-on-behalf-of-user-01.html</a></p>
+<img src="/images/one-ietf-draft-two-old-flows-how-oauth-could-delegate-to-a-specific-agent/Delegated_AI_for_Agent_Security.png" alt="" >
+
+<p>The new OAuth extension for AI agents addresses this by combining the strengths of the two older models.</p>
+<p>From Authorization Code Flow, it keeps the front-channel consent model. The user is still redirected to the authorization server and can still approve access interactively.</p>
+<p>From Token Exchange, it borrows the delegation mindset. The final token should not merely represent “the app acting for the user.” It should represent “this specific agent acting for the user through this client.”</p>
+<p>To make that work, the extension adds new protocol elements such as:</p>
+<ul>
+<li>a <code>requested_actor</code> parameter in the authorization request</li>
+<li>an <code>actor_token</code> in the token request</li>
+<li>an <code>act</code> claim in the resulting access token</li>
+</ul>
+<p>These additions matter because they create a full chain of authorization meaning:</p>
+<ol>
+<li>The client tells the authorization server which agent is requesting delegation.</li>
+<li>The user consents not only to the app and scope, but also to that specific agent.</li>
+<li>The agent proves its identity later using an <code>actor_token</code>.</li>
+<li>The authorization server verifies that the actor redeeming the flow is the same actor the user approved.</li>
+<li>The resulting access token records both the user and the agent.</li>
+</ol>
+<p>That closes the gap that exists in both older flows.</p>
+<h3 id="7-Why-This-Is-Better-Than-Reusing-the-Old-Flows-As-Is"><a href="#7-Why-This-Is-Better-Than-Reusing-the-Old-Flows-As-Is" class="headerlink" title="7. Why This Is Better Than Reusing the Old Flows As-Is"></a>7. Why This Is Better Than Reusing the Old Flows As-Is</h3><p>Without the new extension, a system would have to improvise.</p>
+<p>If it used only Authorization Code Flow, it could authenticate the app and capture user consent, but it would not clearly identify the internal agent. The user’s approval would be too broad.</p>
+<p>If it used only Token Exchange, it could model delegation better, but it would miss the front-channel consent experience needed for user-approved agent behavior. The protocol would know how to transform authority, but not how to get the user’s explicit approval for a specific agent.</p>
+<p>The new extension is needed because AI-agent security requires both:</p>
+<ul>
+<li>explicit user consent</li>
+<li>explicit actor identity</li>
+</ul>
+<p>Standard Authorization Code Flow gives you the first, but not the second. Token Exchange gives you pieces of the second, but not the first in the right form. The extension combines them into a model that fits agent systems.</p>
+<h3 id="8-The-Bigger-Security-Meaning"><a href="#8-The-Bigger-Security-Meaning" class="headerlink" title="8. The Bigger Security Meaning"></a>8. The Bigger Security Meaning</h3><p>At a deeper level, this is not just a protocol convenience. It is a shift in security thinking.</p>
+<p>Older OAuth patterns mostly answer the question: can this application access this resource for this user?</p>
+<p>Agent-based systems force us to ask a more precise question: which autonomous actor inside the application is acting for the user, and did the user explicitly approve that delegation?</p>
+<p>That is a more demanding requirement, but it matches the reality of AI systems. AI agents are not just UI features. They are operational actors. They need explicit identity, explicit delegation, and explicit auditability.</p>
+<h3 id="Conclusion"><a href="#Conclusion" class="headerlink" title="Conclusion"></a>Conclusion</h3><p>The new OAuth extension for AI agents is needed because AI changes the unit of trust.</p>
+<p>Standard Authorization Code Flow assumes the client application is the meaningful actor. Token Exchange assumes delegated authority can be transformed across service boundaries. But AI agents sit between those two models: they need fresh user consent like an interactive client flow, and they need explicit delegation semantics like a multi-hop service flow.</p>
+<p>That is why a new extension makes sense. It allows OAuth to move from a world where “an app gets a token for a user” to a world where “a specific agent is delegated limited authority to act for a user, and every party in the system can see and verify that fact.”</p>
+
+      
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+        <div class="post-eof"></div>
+      
+    </footer>
+  </article>
+</div>
+
+
+
 
     
 
@@ -210,7 +398,7 @@
         <i class="far fa-calendar-check"></i>
       </span>
       <span class="post-meta-item-text">Edited on</span>
-      <time title="Modified: 2026-12-01 01:35:54" itemprop="dateModified" datetime="2026-12-01T01:35:54+00:00">2026-12-01</time>
+      <time title="Modified: 2026-12-08 07:30:14" itemprop="dateModified" datetime="2026-12-08T07:30:14+00:00">2026-12-08</time>
     </span>
 
   
@@ -336,7 +524,7 @@
         <i class="far fa-calendar-check"></i>
       </span>
       <span class="post-meta-item-text">Edited on</span>
-      <time title="Modified: 2026-12-01 01:35:54" itemprop="dateModified" datetime="2026-12-01T01:35:54+00:00">2026-12-01</time>
+      <time title="Modified: 2026-12-08 07:30:14" itemprop="dateModified" datetime="2026-12-08T07:30:14+00:00">2026-12-08</time>
     </span>
 
   
@@ -440,7 +628,7 @@
         <i class="far fa-calendar-check"></i>
       </span>
       <span class="post-meta-item-text">Edited on</span>
-      <time title="Modified: 2026-12-01 01:35:54" itemprop="dateModified" datetime="2026-12-01T01:35:54+00:00">2026-12-01</time>
+      <time title="Modified: 2026-12-08 07:30:14" itemprop="dateModified" datetime="2026-12-08T07:30:14+00:00">2026-12-08</time>
     </span>
 
   
@@ -582,7 +770,7 @@
         <i class="far fa-calendar-check"></i>
       </span>
       <span class="post-meta-item-text">Edited on</span>
-      <time title="Modified: 2026-12-01 01:35:54" itemprop="dateModified" datetime="2026-12-01T01:35:54+00:00">2026-12-01</time>
+      <time title="Modified: 2026-12-08 07:30:14" itemprop="dateModified" datetime="2026-12-08T07:30:14+00:00">2026-12-08</time>
     </span>
 
   
@@ -732,7 +920,7 @@
         <i class="far fa-calendar-check"></i>
       </span>
       <span class="post-meta-item-text">Edited on</span>
-      <time title="Modified: 2026-12-01 01:35:54" itemprop="dateModified" datetime="2026-12-01T01:35:54+00:00">2026-12-01</time>
+      <time title="Modified: 2026-12-08 07:30:14" itemprop="dateModified" datetime="2026-12-08T07:30:14+00:00">2026-12-08</time>
     </span>
 
   
@@ -881,7 +1069,7 @@
         <i class="far fa-calendar-check"></i>
       </span>
       <span class="post-meta-item-text">Edited on</span>
-      <time title="Modified: 2026-12-01 01:35:54" itemprop="dateModified" datetime="2026-12-01T01:35:54+00:00">2026-12-01</time>
+      <time title="Modified: 2026-12-08 07:30:14" itemprop="dateModified" datetime="2026-12-08T07:30:14+00:00">2026-12-08</time>
     </span>
 
   
@@ -962,7 +1150,7 @@
         <i class="far fa-calendar-check"></i>
       </span>
       <span class="post-meta-item-text">Edited on</span>
-      <time title="Modified: 2026-12-01 01:35:54" itemprop="dateModified" datetime="2026-12-01T01:35:54+00:00">2026-12-01</time>
+      <time title="Modified: 2026-12-08 07:30:14" itemprop="dateModified" datetime="2026-12-08T07:30:14+00:00">2026-12-08</time>
     </span>
 
   
@@ -1071,7 +1259,7 @@
         <i class="far fa-calendar-check"></i>
       </span>
       <span class="post-meta-item-text">Edited on</span>
-      <time title="Modified: 2026-12-01 01:35:54" itemprop="dateModified" datetime="2026-12-01T01:35:54+00:00">2026-12-01</time>
+      <time title="Modified: 2026-12-08 07:30:14" itemprop="dateModified" datetime="2026-12-08T07:30:14+00:00">2026-12-08</time>
     </span>
 
   
@@ -1255,7 +1443,7 @@
         <i class="far fa-calendar-check"></i>
       </span>
       <span class="post-meta-item-text">Edited on</span>
-      <time title="Modified: 2026-12-01 01:35:54" itemprop="dateModified" datetime="2026-12-01T01:35:54+00:00">2026-12-01</time>
+      <time title="Modified: 2026-12-08 07:30:14" itemprop="dateModified" datetime="2026-12-08T07:30:14+00:00">2026-12-08</time>
     </span>
 
   
@@ -1304,139 +1492,6 @@
 <li>Self-Balancing Binary Search Tree: it’s a binary search tree that automatically keeps its height small in the face of arbitrary item insertions and deletions. And the red-black tree is just one type of it.</li>
 </ul>
 <h3 id="Summary"><a href="#Summary" class="headerlink" title="Summary"></a>Summary</h3><p>As the first post of this series, I examined the background of the red-black tree bit by bit. I hope you can understand what’s self-balancing binary search tree and why we need it. In the next post, I will start to examine the behavior and property of the red-black tree. </p>
-
-      
-    </div>
-
-    
-    
-    
-
-    <footer class="post-footer">
-        <div class="post-eof"></div>
-      
-    </footer>
-  </article>
-</div>
-
-
-
-
-    
-
-
-<div class="post-block">
-  
-  
-
-  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
-    <link itemprop="mainEntityOfPage" href="https://organicprogrammer.com/2023/01/01/bst-deletion-issue/">
-
-    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
-      <meta itemprop="image" content="/images/avatar.gif">
-      <meta itemprop="name" content="Chris Bao">
-    </span>
-
-    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
-      <meta itemprop="name" content="Chris Bao's Blog">
-      <meta itemprop="description" content="">
-    </span>
-
-    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
-      <meta itemprop="name" content=" | Chris Bao's Blog">
-      <meta itemprop="description" content="">
-    </span>
-      <header class="post-header">
-        <h2 class="post-title" itemprop="name headline">
-          <a href="/2023/01/01/bst-deletion-issue/" class="post-title-link" itemprop="url">Deletion operation in Binary Search Tree: successor or predecessor</a>
-        </h2>
-
-        <div class="post-meta-container">
-          <div class="post-meta">
-    <span class="post-meta-item">
-      <span class="post-meta-item-icon">
-        <i class="far fa-calendar"></i>
-      </span>
-      <span class="post-meta-item-text">Posted on</span>
-
-      <time title="Created: 2023-01-01 12:10:04" itemprop="dateCreated datePublished" datetime="2023-01-01T12:10:04+00:00">2023-01-01</time>
-    </span>
-    <span class="post-meta-item">
-      <span class="post-meta-item-icon">
-        <i class="far fa-calendar-check"></i>
-      </span>
-      <span class="post-meta-item-text">Edited on</span>
-      <time title="Modified: 2026-12-01 01:35:54" itemprop="dateModified" datetime="2026-12-01T01:35:54+00:00">2026-12-01</time>
-    </span>
-
-  
-</div>
-
-        </div>
-      </header>
-
-    
-    
-    
-    <div class="post-body" itemprop="articleBody">
-          <h3 id="Introduction"><a href="#Introduction" class="headerlink" title="Introduction"></a>Introduction</h3><p>Today, in this article I want to examine one concrete topic: how to delete a node from a <code>binary search tree</code>. This question is important for understanding other tree data structures, like the <a target="_blank" rel="noopener" href="https://en.wikipedia.org/wiki/AVL_tree">AVL tree</a>, and the <a target="_blank" rel="noopener" href="https://en.wikipedia.org/wiki/Red%E2%80%93black_tree">Red-Black tree</a>. </p>
-<p>As is common with many data structures, <code>deletion</code> is always the hardest operation. For example, to delete a specific element from the <a target="_blank" rel="noopener" href="https://en.wikipedia.org/wiki/Array">array</a>, we need to shift all the elements after it by one index. And to delete one node from the <a target="_blank" rel="noopener" href="https://en.wikipedia.org/wiki/Linked_list">linked list</a>, we need to reset the pointer of the previous node (if it’s a doubled linked list, we need to reset more points, which is a more complex case). This is the same for the binary search tree as well. Let’s see in the following section. </p>
-<p>Note: the idea of this article is inspired by the book <em><strong>Data Structures and Algorithm Analysis in C</strong></em> written by <a target="_blank" rel="noopener" href="http://users.cs.fiu.edu/~weiss/">Mark Allen Weiss</a>. The demo code shown in the following section is from this book. And I made some changes based on it. I highly recommend this great book to readers.  </p>
-<h3 id="Deletion-of-the-binary-search-tree"><a href="#Deletion-of-the-binary-search-tree" class="headerlink" title="Deletion of the binary search tree"></a>Deletion of the binary search tree</h3><p>Before we can examine the deletion operation in depth, let’s quickly review the concept of the binary search tree as follows:</p>
-<ul>
-<li>Binary search tree: is a binary tree holding the following property that for every node, X, in the tree, the values of all the keys in its left subtree are smaller than the key value in X, and the values of all the keys in its right subtree are larger than the key value in X.</li>
-</ul>
-<p>Simply speaking, the binary search tree is a binary tree satisfying the <code>binary search</code> property. So each node of a binary search tree can have two children subtrees at most. When we need to delete one node from the binary search tree, then it’s necessary to consider the following 3 cases. </p>
-<p>If the node is a <code>leaf</code>, then it can be deleted immediately. For example, to delete node <code>1</code> from the following binary search tree: </p>
-<img src="/images/left-node-deletion.png" title="Delete leaf node from binary search tree" width="400px" height="500px">
-
-<p>I will show you how to implement it at the code level later, which summarizes all the cases. </p>
-<p>If the node has only <code>one child subtree</code>, the node can be deleted after we reset its parent’s pointer to bypass the node and point to its child node. For example, to delete node <code>4</code> as follows: </p>
-<img src="/images/onechild-node-deletion.png" title="Delete leaf node from binary search tree" width="400px" height="500px">
-
-<p>In the above example, node <code>4</code> has only one left child node <code>3</code>. Let’s consider the symmetric scenario, imagine what will happen when it has only one right child node. The answer is it doesn’t influence how we handle the deleted node here and the result is the same. I will not draw the diagram here and leave it for you to explore. </p>
-<p>The complicated case is how to deal with a node with <code>two children</code>. Before we introduce the solution, let’s clarify one concept about the binary search tree: <code>successor</code>: </p>
-<ul>
-<li>Successor: is the node with the <code>minimum</code> value in the <code>right</code> subtree of any node.</li>
-</ul>
-<img src="/images/twochildren-delete-origin.png" title="Delete leaf node from binary search tree" width="200px" height="300px">
-
-<p>Let’s take node <code>16</code> in the above binary search tree as an example, the <code>successor</code> is node <code>17</code>. All right! Based on this concept, the solution to delete a node with two children is straightforward:</p>
-<ul>
-<li>Replace the data of the deleted node with the value of the <code>successor</code> and recursively delete the <code>successor</code> from the <code>right</code> subtree.</li>
-</ul>
-<p>Let’s try to analyze this solution. Firstly, replacing the data of the node with the value of the <code>successor</code> can keep the <code>binary search</code> property after the deletion operation. Secondly, since the <code>successor</code> has the minimum value of the subtree, which means it cannot have a left child. So the <code>successor</code> is either a leaf node without any child node or a node with only one right child node. So recursively deleting the <code>successor</code> can be resolved by the two simple cases we discussed above, it’s perfect, right?  For instance, the deletion of node <code>16</code> goes as follows: </p>
-<img src="/images/twochildren-delete-after.png" title="Delete leaf node from binary search tree" width="500px" height="600px">
-
-<p>As we mentioned above, node <code>16</code>‘s <code>successor</code> is node <code>17</code>. So replace the value with 17 and delete node <code>17</code> from the right subtree, where node <code>17</code> is just a leaf node. Next, let’s implement the node deletion operation. </p>
-<h3 id="Code-implementation"><a href="#Code-implementation" class="headerlink" title="Code implementation"></a>Code implementation</h3><p>In this article, I will only show the codes related to the deletion operation rather than the complete implementation of a binary search tree. If you want to know how to write a BST from scratch, please refer to this GitHub <a target="_blank" rel="noopener" href="https://github.com/baoqger/data-structures-and-algorithm-analysis-in-c-practice/tree/main/trees/BinarySearchTree">repo</a>.</p>
-<p>Firstly, let’s examine the header file, which contains the data type definitions and function declarations. </p>
-<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br></pre></td><td class="code"><pre><span class="line"><span class="meta">#<span class="keyword">include</span> <span class="string">&quot;utility.h&quot;</span></span></span><br><span class="line"><span class="meta">#<span class="keyword">include</span> <span class="string">&lt;stdio.h&gt;</span></span></span><br><span class="line"><span class="meta">#<span class="keyword">include</span> <span class="string">&lt;stdlib.h&gt;</span></span></span><br><span class="line"></span><br><span class="line"><span class="meta">#<span class="keyword">ifndef</span> _BST_H</span></span><br><span class="line"><span class="meta">#<span class="keyword">define</span> _BST_H</span></span><br><span class="line"></span><br><span class="line"><span class="keyword">typedef</span> <span class="type">int</span> ET;</span><br><span class="line"></span><br><span class="line"><span class="class"><span class="keyword">struct</span> <span class="title">TreeNode</span>;</span></span><br><span class="line"><span class="keyword">typedef</span> <span class="class"><span class="keyword">struct</span> <span class="title">TreeNode</span> *<span class="title">Position</span>;</span></span><br><span class="line"><span class="keyword">typedef</span> Position BST;</span><br><span class="line"></span><br><span class="line">BST <span class="title function_">delete</span><span class="params">(ET, BST)</span>;</span><br><span class="line">Position <span class="title function_">findMinBST</span><span class="params">(BST)</span>;</span><br><span class="line"></span><br><span class="line"><span class="comment">// code omitted here</span></span><br><span class="line"><span class="meta">#<span class="keyword">endif</span></span></span><br></pre></td></tr></table></figure>
-
-<p>You can notice that besides the <code>delete</code> function, we also define a helper function <code>findMinBST</code> which is used to find the <code>successor</code> node. </p>
-<p>Next, let’s examine the function definitions as follows: </p>
-<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br></pre></td><td class="code"><pre><span class="line">BST</span><br><span class="line"><span class="title function_">delete</span><span class="params">(ET elem, BST T)</span></span><br><span class="line">&#123;</span><br><span class="line">    Position tmpCell;</span><br><span class="line">  </span><br><span class="line">    <span class="keyword">if</span> (T == <span class="literal">NULL</span>)</span><br><span class="line">        fatal(<span class="string">&quot;Element not found&quot;</span>);</span><br><span class="line">    <span class="keyword">else</span> <span class="keyword">if</span> (elem &lt; T-&gt;Element)</span><br><span class="line">        T-&gt;Left = delete(elem, T-&gt;Left);</span><br><span class="line">    <span class="keyword">else</span> <span class="keyword">if</span> (elem &gt; T-&gt;Element)</span><br><span class="line">        T-&gt;Right = delete(elem, T-&gt;Right);</span><br><span class="line">    <span class="keyword">else</span> <span class="comment">// we found the element to be deleted</span></span><br><span class="line">    <span class="keyword">if</span> (T-&gt;Left != <span class="literal">NULL</span> &amp;&amp; T-&gt;Right != <span class="literal">NULL</span>) <span class="comment">// two children</span></span><br><span class="line">    &#123;</span><br><span class="line">        tmpCell = findMinBST(T-&gt;Right);</span><br><span class="line">        T-&gt;Element = tmpCell-&gt;Element;</span><br><span class="line">        T-&gt;Right = delete(T-&gt;Element, T-&gt;Right);</span><br><span class="line">    &#125;</span><br><span class="line">    <span class="keyword">else</span> <span class="comment">// one or zero children, change the pointer T pointing to new address(NULl or the child node)</span></span><br><span class="line">    &#123;</span><br><span class="line">        tmpCell = T;</span><br><span class="line">        <span class="comment">// for leaf node, T will be reset to null</span></span><br><span class="line">        <span class="keyword">if</span> (T-&gt;Right == <span class="literal">NULL</span>)</span><br><span class="line">            T = T-&gt;Left;</span><br><span class="line">        <span class="keyword">else</span> <span class="keyword">if</span> (T-&gt;Left == <span class="literal">NULL</span>)</span><br><span class="line">            T = T-&gt;Right;</span><br><span class="line">        <span class="built_in">free</span>(tmpCell);</span><br><span class="line">    &#125;</span><br><span class="line">    <span class="keyword">return</span> T;</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line">Position</span><br><span class="line"><span class="title function_">findMinBST</span><span class="params">(BST T)</span></span><br><span class="line">&#123;</span><br><span class="line">  <span class="keyword">if</span> (T == <span class="literal">NULL</span>)</span><br><span class="line">    <span class="keyword">return</span> <span class="literal">NULL</span>;</span><br><span class="line">  <span class="keyword">else</span> <span class="keyword">if</span> (T-&gt;Left == <span class="literal">NULL</span>)</span><br><span class="line">    <span class="keyword">return</span> T;</span><br><span class="line">  <span class="keyword">else</span></span><br><span class="line">    <span class="keyword">return</span> findMinBST(T-&gt;Left);</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-
-<p>I add some comments in the above code block which can help your understanding of this recursive algorithm. Please go ahead and think hard about it. </p>
-<p>In the next section, we’ll have some open discussions about this solution. Let’s see whether there is any other solution. And what’re the potential issues of the current solution? </p>
-<h3 id="Open-discussion"><a href="#Open-discussion" class="headerlink" title="Open discussion"></a>Open discussion</h3><h4 id="successor-vs-predecessor"><a href="#successor-vs-predecessor" class="headerlink" title="successor vs predecessor"></a>successor vs predecessor</h4><p>Firstly, in the above solution, we delete the node with two children based on the <code>successor</code>. And there is the other concept called <code>predecessor</code>: </p>
-<ul>
-<li>Predecessor: is the node with the <code>maximum</code> value in the left subtree of any node.</li>
-</ul>
-<p>So similarly, the alternative solution to delete the node with two children is: </p>
-<ul>
-<li>Replace the data of the deleted node with the value of the <code>predecessor</code> and recursively delete the <code>predecessor</code> from the <code>left</code> subtree.</li>
-</ul>
-<p>We can do this by writing another helper function <code>findMaxBST</code> as follows: </p>
-<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line">Position</span><br><span class="line"><span class="title function_">findMaxBST</span><span class="params">(BST T)</span></span><br><span class="line">&#123;</span><br><span class="line">  <span class="keyword">if</span> (T != <span class="literal">NULL</span>)</span><br><span class="line">    <span class="keyword">while</span> (T-&gt;Right != <span class="literal">NULL</span>)</span><br><span class="line">      T = T-&gt;Right;</span><br><span class="line">  <span class="keyword">return</span> T;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-
-<p>Does it work? The answer is yes. But the performance of the solution based on the <code>predecessor</code> is worse than the one based on the <code>successor</code>. Because the <code>predecessor</code> has the maximum value of the left subtree, it means that the <code>predecessor</code> can have two children. Then when we delete the <code>predecessor</code> recursively, the worst-case time complexity can reach <code>O(logN)</code> while the solution based on the <code>successor</code> only requires constant(<code>O(1)</code>) time. That’s the difference. </p>
-<h4 id="balanced-vs-unbalanced"><a href="#balanced-vs-unbalanced" class="headerlink" title="balanced vs unbalanced"></a>balanced vs unbalanced</h4><p>Although the above solution can work, it exposes a serious performance issue. The reason why people invent binary search tree data structures is that we can get <code>O(logN)</code> level performance for searching operations. But imagine what will happen if we keep inserting and deleting nodes in the binary search tree in the way we mentioned here. The depth of the tree will become <code>unbalanced</code>. The left subtree grows deeper than the right subtree because we are always replacing a deleted node with the <code>successor</code>(which is from the right subtree, right?) </p>
-<p>The following image is borrowed from Mark’s great book I mentioned above, which clearly shows that the tree becomes <code>unbalanced</code> after many rounds of insertion and deletion. If you want to know about it in theory, please refer to the book.  </p>
-<img src="/images/bst-unbalanced.png" title="Unbalanced binary search tree" width="800px" height="1000px">
-
-<p>For an unbalanced BST, the worst-case time complexity can be degraded to <code>O(n)</code>. To keep the desired performance, people invent a more advanced data structure <code>self-balancing binary search tree</code>, like the <code>AVL tree</code> and <code>Red-black tree</code>. I will share about them in the coming articles, please keep watching my blog. </p>
-<h3 id="Summary"><a href="#Summary" class="headerlink" title="Summary"></a>Summary</h3><p>In this article, we examined various solutions to delete a node from the binary search tree and evaluated their performance. We also discussed some open questions about BST, which prove why we need more advanced data structures like the red-black tree. </p>
 
       
     </div>

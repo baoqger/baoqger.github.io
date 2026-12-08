@@ -143,12 +143,12 @@
   <nav class="site-state">
       <div class="site-state-item site-state-posts">
         <a href="/archives/">
-          <span class="site-state-item-count">83</span>
+          <span class="site-state-item-count">84</span>
           <span class="site-state-item-name">posts</span>
         </a>
       </div>
       <div class="site-state-item site-state-tags">
-        <span class="site-state-item-count">50</span>
+        <span class="site-state-item-count">51</span>
         <span class="site-state-item-name">tags</span>
       </div>
   </nav>
@@ -165,6 +165,121 @@
     </div>
 
     <div class="main-inner index posts-expand">
+
+    
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
+    <link itemprop="mainEntityOfPage" href="https://organicprogrammer.com/2026/12/08/how-do-two-trust-domains-handshake-github-and-azure-oidc-federation-in-practice/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="Chris Bao">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Chris Bao's Blog">
+      <meta itemprop="description" content="">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content=" | Chris Bao's Blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h2 class="post-title" itemprop="name headline">
+          <a href="/2026/12/08/how-do-two-trust-domains-handshake-github-and-azure-oidc-federation-in-practice/" class="post-title-link" itemprop="url">How Do Two Trust Domains Handshake - GitHub and Azure OIDC Federation in Practice</a>
+        </h2>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">Posted on</span>
+      
+
+      <time title="Created: 2026-12-08 15:30:00 / Modified: 07:30:14" itemprop="dateCreated datePublished" datetime="2026-12-08T15:30:00+00:00">2026-12-08</time>
+    </span>
+
+  
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+          <h2 id="Background"><a href="#Background" class="headerlink" title="Background"></a>Background</h2><p>Lately I have been building <strong>azureai-hub.com</strong>, a site where I collect and share Azure-based AI solution patterns I design in real projects.</p>
+<p>The site itself is a static site on <strong>Azure Static Web Apps (SWA)</strong>. Each solution is an article. Besides text and code, those articles include lots of images—experiment screenshots, AI-generated infographics, and so on. If you bundle all of that into the repo, the deployment package gets huge and SWA costs go up.</p>
+<p>So I moved images to <strong>Azure Blob Storage</strong> as an external image host. The site loads pictures over the network at runtime. That keeps the whole site under about <strong>8 MB</strong>, and deployment cost is effectively zero.</p>
+<p>Maintaining that image host by hand gets old fast. I wired up an automated pipeline with <strong>GitHub Actions</strong>, <strong>Azure Blob</strong>, <strong>Microsoft Entra ID</strong>, and <strong>OIDC</strong> so uploads stay safe and boring in the good way.</p>
+<p>The same pattern generalizes: trigger automation from GitHub Actions and reach into Azure services—you can stretch it to most “CI talks to Azure without long-lived secrets” ideas. Next, let us walk through how this one is built.</p>
+<img src="/images/how-do-two-trust-domains-handshake-github-and-azure-oidc-federation-in-practice/oidc-federation.jpg" alt="" >
+## Why Security Matters Here
+
+<p>If you ignore security for a moment, uploading files to Azure Blob from a GitHub Actions pipeline is straightforward. Store something like a <strong>connection string</strong> in GitHub secrets, add a step that runs the Azure CLI, and you are done:</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line">az storage blob upload \</span><br><span class="line">  --connection-string <span class="string">&quot;<span class="variable">$AZURE_STORAGE_CONNECTION_STRING</span>&quot;</span> \</span><br><span class="line">  --container-name <span class="string">&quot;<span class="variable">$AZURE_STORAGE_CONTAINER_NAME</span>&quot;</span> \</span><br><span class="line">  --file <span class="string">&quot;<span class="variable">$file_path</span>&quot;</span> \</span><br><span class="line">  --name <span class="string">&quot;<span class="variable">$blob_name</span>&quot;</span> \</span><br><span class="line">  --content-type <span class="string">&quot;<span class="variable">$content_type</span>&quot;</span> \</span><br><span class="line">  --overwrite <span class="literal">true</span> \</span><br><span class="line">  --only-show-errors</span><br></pre></td></tr></table></figure>
+
+<p>Azure’s guidance is clear: <strong>do not</strong> park credentials like that in external systems. The simple path works, but it is not something I would ship. The design below exists for that reason—not to over-engineer, but to meet a real requirement with real value.</p>
+<h2 id="Pipeline-Architecture"><a href="#Pipeline-Architecture" class="headerlink" title="Pipeline Architecture"></a>Pipeline Architecture</h2><p>Here is the safer end-to-end flow:</p>
+<img src="/images/how-do-two-trust-domains-handshake-github-and-azure-oidc-federation-in-practice/Pasted%20image%2020261208110855.png" alt="" >
+
+<p>Let us break it down piece by piece.</p>
+<h5 id="OIDC-and-identity-federation"><a href="#OIDC-and-identity-federation" class="headerlink" title="OIDC and identity federation"></a>OIDC and identity federation</h5><p>This is the security foundation.</p>
+<p><strong>OpenID Connect (OIDC)</strong> sits on top of OAuth 2.0 and adds an identity layer. OAuth 2.0 is mostly about <strong>authorization</strong>. Tokens from a plain OAuth flow are usually <strong>access tokens</strong>—and the spec does not require them to carry stable user identity claims. OIDC adds rules: tokens meant for authentication are <strong>ID tokens</strong>, and they must include identity information you can validate.</p>
+<p>Inside one trust domain, an app that holds a valid ID token can access services in that domain without re-proving who it is—like carrying a national ID at home.</p>
+<p>When you cross into another domain, that ID may not be accepted. You need something the other side trusts—more like showing a passport, then getting a short-lived local credential. That pattern is <strong>identity federation</strong>.</p>
+<p>OIDC supports federation: a workload first gets a token from an OIDC-capable issuer, then exchanges it (or follows a federated login path) for credentials in another trust domain.</p>
+<p>In our setup, <strong>GitHub</strong> and <strong>Azure</strong> are two domains. A GitHub Actions job requests an OIDC token from GitHub, federates into <strong>Entra ID</strong>, and receives Azure-scoped credentials—enough to reach Blob Storage. Great, right?</p>
+<p>OIDC and federation deserve a longer treatment on their own, especially for AI agent scenarios. I will come back to that in future posts; stay tuned.</p>
+<h5 id="Register-the-workload-in-Entra-ID"><a href="#Register-the-workload-in-Entra-ID" class="headerlink" title="Register the workload in Entra ID"></a>Register the workload in Entra ID</h5><p>Entra ID does not magically know your GitHub workflow exists. Register an app (or workload identity) there—the usual Entra basics. You will need the <strong>client ID</strong> for GitHub Actions login. Client ID is not a secret; storing it in GitHub is fine.</p>
+<img src="/images/how-do-two-trust-domains-handshake-github-and-azure-oidc-federation-in-practice/Pasted%20image%2020261208132045.png" alt="" >
+
+<p>As noted, authentication should use <strong>federated credentials</strong>. GitHub Actions is a first-class external workload type in Entra. Configure the subject&#x2F;issuer conditions to match your repo and environment. I am skipping screenshot-by-screenshot detail here to keep the article moving.</p>
+<img src="/images/how-do-two-trust-domains-handshake-github-and-azure-oidc-federation-in-practice/Pasted%20image%2020261208132309.png" alt="" >
+
+<h5 id="Azure-Blob-access-with-RBAC"><a href="#Azure-Blob-access-with-RBAC" class="headerlink" title="Azure Blob access with RBAC"></a>Azure Blob access with RBAC</h5><p>A token alone is not enough. Azure still enforces <strong>RBAC</strong>. Assign a role such as <strong>Storage Blob Data Contributor</strong> to the app you registered so the workflow can upload blobs—for example images for this site.</p>
+<img src="/images/how-do-two-trust-domains-handshake-github-and-azure-oidc-federation-in-practice/Pasted%20image%2020261208132729.png" alt="" >
+
+<p>With those pieces in place, we can look at the workflow YAML.</p>
+<h2 id="GitHub-Actions-in-Practice"><a href="#GitHub-Actions-in-Practice" class="headerlink" title="GitHub Actions in Practice"></a>GitHub Actions in Practice</h2><p>The workflow has four logical steps. The skeleton looks like this:</p>
+<figure class="highlight yml"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br></pre></td><td class="code"><pre><span class="line"><span class="attr">name:</span> <span class="string">Upload</span> <span class="string">vault</span> <span class="string">images</span> <span class="string">to</span> <span class="string">Azure</span> <span class="string">Blob</span></span><br><span class="line"><span class="attr">on:</span></span><br><span class="line">  <span class="attr">push:</span></span><br><span class="line">    <span class="attr">branches:</span></span><br><span class="line">      <span class="bullet">-</span> <span class="string">master</span></span><br><span class="line">      <span class="bullet">-</span> <span class="string">main</span></span><br><span class="line"><span class="attr">permissions:</span></span><br><span class="line">  <span class="attr">contents:</span> <span class="string">read</span></span><br><span class="line">  <span class="attr">id-token:</span> <span class="string">write</span></span><br><span class="line"></span><br><span class="line"><span class="attr">jobs:</span></span><br><span class="line">  <span class="attr">upload:</span></span><br><span class="line">    <span class="attr">runs-on:</span> <span class="string">ubuntu-latest</span></span><br><span class="line">    <span class="attr">steps:</span></span><br><span class="line">      <span class="bullet">-</span> <span class="attr">name:</span> <span class="string">Checkout</span></span><br><span class="line">        <span class="attr">uses:</span> <span class="string">actions/checkout@v4</span></span><br><span class="line">      <span class="bullet">-</span> <span class="attr">name:</span> <span class="string">Collect</span> <span class="string">files</span> <span class="string">to</span> <span class="string">upload</span></span><br><span class="line">        <span class="attr">shell:</span> <span class="string">bash</span></span><br><span class="line">      <span class="bullet">-</span> <span class="attr">name:</span> <span class="string">Azure</span> <span class="string">login</span> <span class="string">(OIDC)</span></span><br><span class="line">      <span class="bullet">-</span> <span class="attr">name:</span> <span class="string">Upload</span> <span class="string">to</span> <span class="string">Azure</span> <span class="string">Blob</span> <span class="string">Storage</span></span><br></pre></td></tr></table></figure>
+
+<p>The first two steps are simple: figure out which images in this commit need uploading. Steps three and four are where federation shows up.</p>
+<p>Step three, <strong>Azure login (OIDC)</strong>, is GitHub and Entra ID exchanging tokens via OIDC. Because this is a common pattern, you can use a maintained action:</p>
+<figure class="highlight yaml"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line"><span class="bullet">-</span> <span class="attr">name:</span> <span class="string">Azure</span> <span class="string">login</span> <span class="string">(OIDC)</span></span><br><span class="line">  <span class="attr">if:</span> <span class="string">steps.collect.outputs.count</span> <span class="type">!=</span> <span class="string">&#x27;0&#x27;</span></span><br><span class="line">  <span class="attr">uses:</span> <span class="string">azure/login@v2</span></span><br><span class="line">  <span class="attr">with:</span></span><br><span class="line">    <span class="attr">client-id:</span> <span class="string">$&#123;&#123;</span> <span class="string">secrets.AZURE_CLIENT_ID</span> <span class="string">&#125;&#125;</span></span><br><span class="line">    <span class="attr">tenant-id:</span> <span class="string">$&#123;&#123;</span> <span class="string">secrets.AZURE_TENANT_ID</span> <span class="string">&#125;&#125;</span></span><br><span class="line">    <span class="attr">subscription-id:</span> <span class="string">$&#123;&#123;</span> <span class="string">secrets.AZURE_SUBSCRIPTION_ID</span> <span class="string">&#125;&#125;</span></span><br></pre></td></tr></table></figure>
+
+<p>Here we only need <strong>tenant ID</strong>, <strong>subscription ID</strong>, and <strong>client ID</strong>—identifiers, not long-lived secrets.</p>
+<p>After login, the job session holds an Azure credential. Step four uploads with the CLI:</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line">az storage blob upload \</span><br><span class="line">  --account-name <span class="string">&quot;<span class="variable">$AZURE_STORAGE_ACCOUNT_NAME</span>&quot;</span> \</span><br><span class="line">  --auth-mode login \</span><br><span class="line">  --container-name <span class="string">&quot;<span class="variable">$AZURE_STORAGE_CONTAINER_NAME</span>&quot;</span> \</span><br><span class="line">  --file <span class="string">&quot;<span class="variable">$file_path</span>&quot;</span> \</span><br><span class="line">  --name <span class="string">&quot;<span class="variable">$blob_name</span>&quot;</span> \</span><br><span class="line">  --content-type <span class="string">&quot;<span class="variable">$content_type</span>&quot;</span> \</span><br><span class="line">  --overwrite <span class="literal">true</span> \</span><br><span class="line">  --only-show-errors</span><br></pre></td></tr></table></figure>
+
+<p>Compared with the connection-string approach at the top, nothing here hard-codes a storage key—we use <code>--auth-mode login</code> and the session from <code>azure/login</code>. Smart design, right?</p>
+<h2 id="Summary"><a href="#Summary" class="headerlink" title="Summary"></a>Summary</h2><p>To keep SWA deployments small, I host images on Azure Blob and upload changes with GitHub Actions. Instead of a <strong>connection string</strong> in the repo, <strong>OIDC federation</strong> lets GitHub and <strong>Entra ID</strong> exchange short-lived credentials; <strong>RBAC</strong> grants Blob write access. The pipeline only stores tenant ID, subscription ID, and client ID. OAuth 2.0 focuses on authorization; OIDC adds verifiable identity (<strong>ID tokens</strong>)—the glue for automated, cross-trust-domain access to Azure. You can reuse the same “GitHub → Azure without secrets” pattern for other CI jobs.</p>
+
+      
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+        <div class="post-eof"></div>
+      
+    </footer>
+  </article>
+</div>
+
+
+
 
     
 
@@ -202,9 +317,15 @@
         <i class="far fa-calendar"></i>
       </span>
       <span class="post-meta-item-text">Posted on</span>
-      
 
-      <time title="Created: 2026-12-01 09:35:00 / Modified: 01:35:54" itemprop="dateCreated datePublished" datetime="2026-12-01T09:35:00+00:00">2026-12-01</time>
+      <time title="Created: 2026-12-01 09:35:00" itemprop="dateCreated datePublished" datetime="2026-12-01T09:35:00+00:00">2026-12-01</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar-check"></i>
+      </span>
+      <span class="post-meta-item-text">Edited on</span>
+      <time title="Modified: 2026-12-08 07:30:14" itemprop="dateModified" datetime="2026-12-08T07:30:14+00:00">2026-12-08</time>
     </span>
 
   
@@ -366,7 +487,7 @@
         <i class="far fa-calendar-check"></i>
       </span>
       <span class="post-meta-item-text">Edited on</span>
-      <time title="Modified: 2026-12-01 01:35:54" itemprop="dateModified" datetime="2026-12-01T01:35:54+00:00">2026-12-01</time>
+      <time title="Modified: 2026-12-08 07:30:14" itemprop="dateModified" datetime="2026-12-08T07:30:14+00:00">2026-12-08</time>
     </span>
 
   
@@ -516,7 +637,7 @@
         <i class="far fa-calendar-check"></i>
       </span>
       <span class="post-meta-item-text">Edited on</span>
-      <time title="Modified: 2026-12-01 01:35:54" itemprop="dateModified" datetime="2026-12-01T01:35:54+00:00">2026-12-01</time>
+      <time title="Modified: 2026-12-08 07:30:14" itemprop="dateModified" datetime="2026-12-08T07:30:14+00:00">2026-12-08</time>
     </span>
 
   
@@ -630,7 +751,7 @@
         <i class="far fa-calendar-check"></i>
       </span>
       <span class="post-meta-item-text">Edited on</span>
-      <time title="Modified: 2026-12-01 01:35:54" itemprop="dateModified" datetime="2026-12-01T01:35:54+00:00">2026-12-01</time>
+      <time title="Modified: 2026-12-08 07:30:14" itemprop="dateModified" datetime="2026-12-08T07:30:14+00:00">2026-12-08</time>
     </span>
 
   
@@ -758,7 +879,7 @@
         <i class="far fa-calendar-check"></i>
       </span>
       <span class="post-meta-item-text">Edited on</span>
-      <time title="Modified: 2026-12-01 01:35:54" itemprop="dateModified" datetime="2026-12-01T01:35:54+00:00">2026-12-01</time>
+      <time title="Modified: 2026-12-08 07:30:14" itemprop="dateModified" datetime="2026-12-08T07:30:14+00:00">2026-12-08</time>
     </span>
 
   
@@ -928,7 +1049,7 @@
         <i class="far fa-calendar-check"></i>
       </span>
       <span class="post-meta-item-text">Edited on</span>
-      <time title="Modified: 2026-12-01 01:35:54" itemprop="dateModified" datetime="2026-12-01T01:35:54+00:00">2026-12-01</time>
+      <time title="Modified: 2026-12-08 07:30:14" itemprop="dateModified" datetime="2026-12-08T07:30:14+00:00">2026-12-08</time>
     </span>
 
   
@@ -1033,7 +1154,7 @@
         <i class="far fa-calendar-check"></i>
       </span>
       <span class="post-meta-item-text">Edited on</span>
-      <time title="Modified: 2026-12-01 01:35:54" itemprop="dateModified" datetime="2026-12-01T01:35:54+00:00">2026-12-01</time>
+      <time title="Modified: 2026-12-08 07:30:14" itemprop="dateModified" datetime="2026-12-08T07:30:14+00:00">2026-12-08</time>
     </span>
 
   
@@ -1220,7 +1341,7 @@
         <i class="far fa-calendar-check"></i>
       </span>
       <span class="post-meta-item-text">Edited on</span>
-      <time title="Modified: 2026-12-01 01:35:54" itemprop="dateModified" datetime="2026-12-01T01:35:54+00:00">2026-12-01</time>
+      <time title="Modified: 2026-12-08 07:30:14" itemprop="dateModified" datetime="2026-12-08T07:30:14+00:00">2026-12-08</time>
     </span>
 
   
@@ -1373,7 +1494,7 @@
         <i class="far fa-calendar-check"></i>
       </span>
       <span class="post-meta-item-text">Edited on</span>
-      <time title="Modified: 2026-12-01 01:35:54" itemprop="dateModified" datetime="2026-12-01T01:35:54+00:00">2026-12-01</time>
+      <time title="Modified: 2026-12-08 07:30:14" itemprop="dateModified" datetime="2026-12-08T07:30:14+00:00">2026-12-08</time>
     </span>
 
   
@@ -1435,194 +1556,6 @@
 <li>How little code changes when you switch providers: <strong><code>ClearProviders()</code></strong> + <strong><code>AppendProvider(&quot;cuda&quot;)</code></strong>.</li>
 <li>What kind of speedup to expect on a small quantized Phi-3 model when CPU and GPU are compared fairly.</li>
 </ul>
-
-      
-    </div>
-
-    
-    
-    
-
-    <footer class="post-footer">
-        <div class="post-eof"></div>
-      
-    </footer>
-  </article>
-</div>
-
-
-
-
-    
-
-
-<div class="post-block">
-  
-  
-
-  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
-    <link itemprop="mainEntityOfPage" href="https://organicprogrammer.com/2026/10/10/one-ietf-draft-two-old-flows-how-oauth-could-delegate-to-a-specific-agent/">
-
-    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
-      <meta itemprop="image" content="/images/avatar.gif">
-      <meta itemprop="name" content="Chris Bao">
-    </span>
-
-    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
-      <meta itemprop="name" content="Chris Bao's Blog">
-      <meta itemprop="description" content="">
-    </span>
-
-    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
-      <meta itemprop="name" content=" | Chris Bao's Blog">
-      <meta itemprop="description" content="">
-    </span>
-      <header class="post-header">
-        <h2 class="post-title" itemprop="name headline">
-          <a href="/2026/10/10/one-ietf-draft-two-old-flows-how-oauth-could-delegate-to-a-specific-agent/" class="post-title-link" itemprop="url">One IETF Draft, Two Old Flows - How OAuth Could Delegate to a Specific Agent</a>
-        </h2>
-
-        <div class="post-meta-container">
-          <div class="post-meta">
-    <span class="post-meta-item">
-      <span class="post-meta-item-icon">
-        <i class="far fa-calendar"></i>
-      </span>
-      <span class="post-meta-item-text">Posted on</span>
-
-      <time title="Created: 2026-10-10 13:00:00" itemprop="dateCreated datePublished" datetime="2026-10-10T13:00:00+00:00">2026-10-10</time>
-    </span>
-    <span class="post-meta-item">
-      <span class="post-meta-item-icon">
-        <i class="far fa-calendar-check"></i>
-      </span>
-      <span class="post-meta-item-text">Edited on</span>
-      <time title="Modified: 2026-12-01 01:35:54" itemprop="dateModified" datetime="2026-12-01T01:35:54+00:00">2026-12-01</time>
-    </span>
-
-  
-</div>
-
-        </div>
-      </header>
-
-    
-    
-    
-    <div class="post-body" itemprop="articleBody">
-          <img src="/images/one-ietf-draft-two-old-flows-how-oauth-could-delegate-to-a-specific-agent/Why_AI_Agents_Need_OAuth%201.png" alt="" >
-## Why AI Agents Need a New OAuth Extension
-
-<p>OAuth 2.0 was designed in an era where the main security question was straightforward: how can a user authorize an application to access a protected resource? That model still works well for traditional web apps and APIs, but AI agents introduce a new kind of actor into the system. An AI agent is not just a browser, not just a backend service, and not merely a normal client application. It is a decision-making component that can interpret user goals, choose actions, and call tools or APIs with a degree of autonomy. That shift matters for authorization.</p>
-<p>To understand why a new OAuth extension is needed for AI agents, it helps to start with the two existing patterns: the standard Authorization Code Flow and OAuth Token Exchange. Both solve important problems. But neither fully captures what it means for a specific AI agent to act on behalf of a user.</p>
-<h3 id="1-What-the-Standard-Authorization-Code-Flow-Solves"><a href="#1-What-the-Standard-Authorization-Code-Flow-Solves" class="headerlink" title="1. What the Standard Authorization Code Flow Solves"></a>1. What the Standard Authorization Code Flow Solves</h3><p>The standard Authorization Code Flow for a server-side web app is built around a simple trust model.</p>
-<p>A user is redirected to the authorization server, signs in, and grants consent. The authorization server then returns an authorization code to the application. The backend redeems that code using its <code>client_id</code> and <code>client_secret</code>, and receives tokens. The basic meaning of this flow is clear:</p>
-<ul>
-<li>the user approved access</li>
-<li>the application proved its identity as the registered client</li>
-<li>the authorization server issued tokens based on that combination</li>
-</ul>
-<p>This is a strong design for classic web applications because it binds user approval to a trusted confidential client. It also protects the token exchange step by requiring the backend to authenticate itself with a <code>client_secret</code> or similar credential.</p>
-<p>However, this model only really understands two important parties:</p>
-<ul>
-<li>the <code>user</code></li>
-<li>the <code>client application</code></li>
-</ul>
-<p>That was enough when the client application was assumed to be the only meaningful actor. But in an AI system, that assumption starts to break down.</p>
-<h3 id="2-Why-the-Standard-Authorization-Code-Flow-Is-Not-Enough-for-AI-Agents"><a href="#2-Why-the-Standard-Authorization-Code-Flow-Is-Not-Enough-for-AI-Agents" class="headerlink" title="2. Why the Standard Authorization Code Flow Is Not Enough for AI Agents"></a>2. Why the Standard Authorization Code Flow Is Not Enough for AI Agents</h3><img src="/images/one-ietf-draft-two-old-flows-how-oauth-could-delegate-to-a-specific-agent/Pasted%20image%2020260609211837.png" alt="" >
-
-<p>Inside an AI application, there may be multiple internal agents with very different behaviors and risk profiles. One agent may summarize emails. Another may send messages. Another may create financial reports or call external systems. From a security point of view, those are not all the same thing.</p>
-<p>But standard Authorization Code Flow has no native way to express that distinction.</p>
-<p>When the user consents in the classic flow, the consent screen can say:</p>
-<ul>
-<li>this application wants access</li>
-<li>these scopes are requested</li>
-</ul>
-<p>What it cannot clearly say is:</p>
-<ul>
-<li>this specific agent inside the app wants to act for you</li>
-<li>this agent may read your calendar but not send email</li>
-<li>this agent is the one that will perform the next step autonomously</li>
-</ul>
-<p>In other words, the standard flow gives consent to the client, not to the internal actor. That creates a visibility gap. The authorization server knows which app received consent, but it does not know which agent inside that app is actually going to act. The resource server later sees a token, but it may only know the user and the client, not the specific agent making decisions.</p>
-<p>That gap becomes important because AI agents are not passive code paths. They can choose actions dynamically. They can chain tools together. They can operate across multiple hops. If the protocol cannot identify the acting agent, then user delegation becomes too coarse. The user is effectively authorizing the whole application, even if only one specific agent should be trusted for a given task.</p>
-<p>Fixing that gap might require richer delegation in the token, not just a better consent screen — which is why Token Exchange is often discussed alongside agents. </p>
-<h3 id="3-What-OAuth-Token-Exchange-Solves"><a href="#3-What-OAuth-Token-Exchange-Solves" class="headerlink" title="3. What OAuth Token Exchange Solves"></a>3. What OAuth Token Exchange Solves</h3><img src="/images/one-ietf-draft-two-old-flows-how-oauth-could-delegate-to-a-specific-agent/Token_Exchange_Security_Overview.png" alt="" >
-
-<p>OAuth Token Exchange, described in RFC 8693, addresses a similar problem in micro service architectures.</p>
-<p>It starts from the idea that one token is often the wrong token for the next hop. A frontend service may receive a user token, but a downstream API may need a different token with a different audience, narrower scope, or explicit delegation context. Instead of blindly forwarding the original token, the service can exchange it for a new one better suited for the downstream service.</p>
-<p>This is valuable for several reasons:</p>
-<ul>
-<li>it reduces scope</li>
-<li>it enforces correct audience boundaries</li>
-<li>it improves trust separation between services</li>
-<li>it can preserve delegation semantics using actor-related claims such as <code>act</code></li>
-</ul>
-<p>This is already much closer to the AI-agent problem than classic Authorization Code Flow is. Token Exchange understands that the entity presenting a token and the subject represented by that token may not be the same party. It gives us a more precise model for multi-hop systems.</p>
-<p>That is why Token Exchange feels like an important building block for agent security.</p>
-<h3 id="4-Why-Token-Exchange-Still-Is-Not-Enough-for-AI-Agents"><a href="#4-Why-Token-Exchange-Still-Is-Not-Enough-for-AI-Agents" class="headerlink" title="4. Why Token Exchange Still Is Not Enough for AI Agents"></a>4. Why Token Exchange Still Is Not Enough for AI Agents</h3><p>Even though Token Exchange is closer to what AI agents need, it still does not fully solve the problem.</p>
-<p>The biggest reason is that Token Exchange is mainly a back-channel mechanism. It assumes the calling service already has some token or authority and now wants to transform it into a different token for another context. That works well in service-to-service architectures. But AI-agent delegation often needs something more: explicit user consent in the front channel.</p>
-<p>An AI agent may decide that it now needs permission to access a new resource or perform a higher-risk action. At that moment, the system should not simply assume that the client can translate existing authority into agent authority. The user may need to be asked directly:</p>
-<ul>
-<li>do you allow this specific agent to act for you?</li>
-<li>do you allow it for these scopes?</li>
-<li>do you allow it in this context?</li>
-</ul>
-<p>Plain Token Exchange does not define that consent step. It helps you transform authority, but it does not define how the user approves a particular internal agent in the first place.</p>
-<p>There is also another limitation: Token Exchange can model delegation, but it does not make the AI agent a first-class identity in the end-to-end flow. In many AI systems, the real security question is not just “does the application have permission?” but “which exact agent is exercising that permission right now?” If that identity is not explicitly captured and verified, then the protocol cannot strongly bind user approval to the acting agent.</p>
-<h3 id="5-The-Core-Problem-AI-Agents-Create-a-New-Security-Boundary"><a href="#5-The-Core-Problem-AI-Agents-Create-a-New-Security-Boundary" class="headerlink" title="5. The Core Problem: AI Agents Create a New Security Boundary"></a>5. The Core Problem: AI Agents Create a New Security Boundary</h3><p>Traditional OAuth assumes the client application is the relevant unit of trust. In an AI system, that is no longer always true.</p>
-<p>The client is still important, but now there is a second boundary inside the client:</p>
-<ul>
-<li>the <code>client</code> is the application boundary</li>
-<li>the <code>agent</code> is the decision-making boundary</li>
-</ul>
-<p>That distinction matters because the agent is often the component that interprets intent and chooses actions. It is the one deciding whether to query a calendar, send a message, call a database, or invoke another tool. If the security system only sees the outer client, it misses the actual actor driving the behavior.</p>
-<p>This creates several risks:</p>
-<ul>
-<li>the user may consent to an application without understanding which agent will act</li>
-<li>one agent may misuse permissions intended for another agent</li>
-<li>the authorization server may be unable to verify that the same agent approved in the consent step is the one redeeming the delegation</li>
-<li>the resource server may be unable to audit which specific agent performed the action</li>
-</ul>
-<p>In short, AI agents introduce a new layer of autonomy, and that autonomy needs to become visible to the authorization system.</p>
-<h3 id="6-What-the-New-OAuth-Extension-Adds"><a href="#6-What-the-New-OAuth-Extension-Adds" class="headerlink" title="6. What the New OAuth Extension Adds"></a>6. What the New OAuth Extension Adds</h3><p>Although OAuth has not yet published a formal RFC for AI-agent authorization, the OAuth working group and individual developers have already contributed a number of approaches. This article walks through one such proposal as an example; other drafts and designs are worth exploring separately.</p>
-<p>That proposal is the draft OAuth 2.0 Extension: On-Behalf-Of User Authorization for AI Agents. <a target="_blank" rel="noopener" href="https://www.ietf.org/archive/id/draft-oauth-ai-agents-on-behalf-of-user-01.html">https://www.ietf.org/archive/id/draft-oauth-ai-agents-on-behalf-of-user-01.html</a></p>
-<img src="/images/one-ietf-draft-two-old-flows-how-oauth-could-delegate-to-a-specific-agent/Delegated_AI_for_Agent_Security.png" alt="" >
-
-<p>The new OAuth extension for AI agents addresses this by combining the strengths of the two older models.</p>
-<p>From Authorization Code Flow, it keeps the front-channel consent model. The user is still redirected to the authorization server and can still approve access interactively.</p>
-<p>From Token Exchange, it borrows the delegation mindset. The final token should not merely represent “the app acting for the user.” It should represent “this specific agent acting for the user through this client.”</p>
-<p>To make that work, the extension adds new protocol elements such as:</p>
-<ul>
-<li>a <code>requested_actor</code> parameter in the authorization request</li>
-<li>an <code>actor_token</code> in the token request</li>
-<li>an <code>act</code> claim in the resulting access token</li>
-</ul>
-<p>These additions matter because they create a full chain of authorization meaning:</p>
-<ol>
-<li>The client tells the authorization server which agent is requesting delegation.</li>
-<li>The user consents not only to the app and scope, but also to that specific agent.</li>
-<li>The agent proves its identity later using an <code>actor_token</code>.</li>
-<li>The authorization server verifies that the actor redeeming the flow is the same actor the user approved.</li>
-<li>The resulting access token records both the user and the agent.</li>
-</ol>
-<p>That closes the gap that exists in both older flows.</p>
-<h3 id="7-Why-This-Is-Better-Than-Reusing-the-Old-Flows-As-Is"><a href="#7-Why-This-Is-Better-Than-Reusing-the-Old-Flows-As-Is" class="headerlink" title="7. Why This Is Better Than Reusing the Old Flows As-Is"></a>7. Why This Is Better Than Reusing the Old Flows As-Is</h3><p>Without the new extension, a system would have to improvise.</p>
-<p>If it used only Authorization Code Flow, it could authenticate the app and capture user consent, but it would not clearly identify the internal agent. The user’s approval would be too broad.</p>
-<p>If it used only Token Exchange, it could model delegation better, but it would miss the front-channel consent experience needed for user-approved agent behavior. The protocol would know how to transform authority, but not how to get the user’s explicit approval for a specific agent.</p>
-<p>The new extension is needed because AI-agent security requires both:</p>
-<ul>
-<li>explicit user consent</li>
-<li>explicit actor identity</li>
-</ul>
-<p>Standard Authorization Code Flow gives you the first, but not the second. Token Exchange gives you pieces of the second, but not the first in the right form. The extension combines them into a model that fits agent systems.</p>
-<h3 id="8-The-Bigger-Security-Meaning"><a href="#8-The-Bigger-Security-Meaning" class="headerlink" title="8. The Bigger Security Meaning"></a>8. The Bigger Security Meaning</h3><p>At a deeper level, this is not just a protocol convenience. It is a shift in security thinking.</p>
-<p>Older OAuth patterns mostly answer the question: can this application access this resource for this user?</p>
-<p>Agent-based systems force us to ask a more precise question: which autonomous actor inside the application is acting for the user, and did the user explicitly approve that delegation?</p>
-<p>That is a more demanding requirement, but it matches the reality of AI systems. AI agents are not just UI features. They are operational actors. They need explicit identity, explicit delegation, and explicit auditability.</p>
-<h3 id="Conclusion"><a href="#Conclusion" class="headerlink" title="Conclusion"></a>Conclusion</h3><p>The new OAuth extension for AI agents is needed because AI changes the unit of trust.</p>
-<p>Standard Authorization Code Flow assumes the client application is the meaningful actor. Token Exchange assumes delegated authority can be transformed across service boundaries. But AI agents sit between those two models: they need fresh user consent like an interactive client flow, and they need explicit delegation semantics like a multi-hop service flow.</p>
-<p>That is why a new extension makes sense. It allows OAuth to move from a world where “an app gets a token for a user” to a world where “a specific agent is delegated limited authority to act for a user, and every party in the system can see and verify that fact.”</p>
 
       
     </div>
